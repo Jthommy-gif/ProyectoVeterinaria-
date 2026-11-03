@@ -60,46 +60,103 @@ namespace ProyectoVeterinaria
         }
 
         // ==========================================
-        // 1. PROGRAMAR CITA MÉDICA (Inserción en BD)
+        // 1. PROGRAMAR CITA MÉDICA (Con fecha, hora personalizada y estado Pendiente)
         // ==========================================
         static void ProgramarCita()
         {
             Console.Clear();
             Console.WriteLine("--- PROGRAMAR NUEVA CITA MÉDICA ---");
 
-            Console.Write("Ingrese el Código del Veterinario (ej. VET-001): ");
-            string codigoVet = Console.ReadLine();
-
-            Console.Write("Ingrese el Motivo de la Consulta: ");
-            string motivo = Console.ReadLine();
-
-            // Usamos la fecha y hora actual del sistema por defecto para asegurar el formato correcto
-            DateTime fechaCita = DateTime.Today;
-            TimeSpan horaCita = DateTime.Now.TimeOfDay;
+            List<string> codigosValidos = new List<string>();
+            string queryDoctores = "SELECT IdCodigoVeterinario, nombre, especialidad FROM Veterinarios";
 
             using (SqlConnection conexion = new SqlConnection(connectionString))
             {
                 try
                 {
                     conexion.Open();
-                  
-                    string query = "INSERT INTO CitasMedicas (IdCodigoVeterinario, fecha, hora, motivoConsulta, estadoCita) " +
-                                   "VALUES (@CodigoVet, @Fecha, @Hora, @Motivo, 1)";
 
-                    using (SqlCommand comando = new SqlCommand(query, conexion))
+                    // Mostrar doctores disponibles
+                    using (SqlCommand cmdDoctores = new SqlCommand(queryDoctores, conexion))
                     {
-                        comando.Parameters.AddWithValue("@CodigoVet", codigoVet);
-                        comando.Parameters.AddWithValue("@Fecha", fechaCita);
-                        comando.Parameters.AddWithValue("@Hora", horaCita);
-                        comando.Parameters.AddWithValue("@Motivo", motivo);
+                        using (SqlDataReader reader = cmdDoctores.ExecuteReader())
+                        {
+                            if (!reader.HasRows)
+                            {
+                                Console.WriteLine("\n[Advertencia]: No hay veterinarios registrados en la base de datos.");
+                                return;
+                            }
 
-                        comando.ExecuteNonQuery();
-                        Console.WriteLine("\n¡Cita médica programada y guardada en la base de datos con éxito!");
+                            Console.WriteLine("\n[Doctores Disponibles]:");
+                            Console.WriteLine("--------------------------------------------------");
+                            Console.WriteLine("CÓDIGO\t| NOMBRE\t\t| ESPECIALIDAD");
+                            Console.WriteLine("--------------------------------------------------");
+                            while (reader.Read())
+                            {
+                                string codigo = reader["IdCodigoVeterinario"].ToString();
+                                codigosValidos.Add(codigo);
+
+                                string nombre = reader["nombre"].ToString();
+                                string especialidad = reader["especialidad"].ToString();
+                                Console.WriteLine($"{codigo}\t| {nombre}\t| {especialidad}");
+                            }
+                            Console.WriteLine("--------------------------------------------------");
+                        }
+                    }
+
+                    //Seleccionar el Veterinario con validación (ciclo while)
+                    string codigoVet = "";
+                    while (true)
+                    {
+                        Console.Write("\nIngrese el Código del Veterinario (ej. VET-001): ");
+                        codigoVet = Console.ReadLine();
+
+                        if (codigosValidos.Contains(codigoVet))
+                        {
+                            break;
+                        }
+                        else
+                        {
+                            Console.WriteLine("\n[Error]: El código ingresado no existe. Intente de nuevo.");
+                        }
+                    }
+
+                    //Solicitar Fecha y Hora de la cita de forma personalizada
+                    Console.Write("Ingrese la Fecha de la cita (Formato: YYYY-MM-DD, ej. 2026-11-15): ");
+                    if (!DateTime.TryParse(Console.ReadLine(), out DateTime fechaCita))
+                    {
+                        Console.WriteLine("\n[Error]: Formato de fecha inválido. Se cancelará la operación.");
+                        return;
+                    }
+
+                    Console.Write("Ingrese la Hora de la cita (Formato: HH:mm, ej. 14:30): ");
+                    if (!TimeSpan.TryParse(Console.ReadLine(), out TimeSpan horaCita))
+                    {
+                        Console.WriteLine("\n[Error]: Formato de hora inválido. Se cancelará la operación.");
+                        return;
+                    }
+
+                    Console.Write("Ingrese el Motivo de la Consulta: ");
+                    string motivo = Console.ReadLine();
+
+                    //Insertar la cita en la BD (estadoCita = 1 por defecto significa Pendiente)
+                    string queryCita = "INSERT INTO CitasMedicas (IdCodigoVeterinario, fecha, hora, motivoConsulta, estadoCita) " +
+                                       "VALUES (@CodigoVet, @Fecha, @Hora, @Motivo, 1)";
+
+                    using (SqlCommand comandoCita = new SqlCommand(queryCita, conexion))
+                    {
+                        comandoCita.Parameters.AddWithValue("@CodigoVet", codigoVet);
+                        comandoCita.Parameters.AddWithValue("@Fecha", fechaCita);
+                        comandoCita.Parameters.AddWithValue("@Hora", horaCita);
+                        comandoCita.Parameters.AddWithValue("@Motivo", motivo);
+
+                        comandoCita.ExecuteNonQuery();
+                        Console.WriteLine("\n¡Cita médica programada con éxito en estado [Pendiente]!");
                     }
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"\n[Error al guardar la cita]: {ex.Message}");
+                    Console.WriteLine($"\n[Error]: {ex.Message}");
                 }
             }
         }
