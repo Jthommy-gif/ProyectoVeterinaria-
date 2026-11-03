@@ -1,13 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using Microsoft.Data.SqlClient;
 
 namespace ProyectoVeterinaria
 {
     internal class Program
     {
-        // Listas y Colas principales del sistema
-        static List<ClientePropietario> listaClientes = new List<ClientePropietario>();
-        static Queue<CistasMedicas> colaCitas = new Queue<CistasMedicas>();
+
+        static string connectionString = "Server=localhost\\SQLEXPRESS02;Database=VeterinariaDB;Trusted_Connection=True;Trust Server Certificate=True;";
 
         static void Main(string[] args)
         {
@@ -16,283 +16,135 @@ namespace ProyectoVeterinaria
             {
                 Console.Clear();
                 Console.WriteLine("==========================================");
-                Console.WriteLine("    SISTEMA DE GESTIÓN - VETERINARIA      ");
+                Console.WriteLine("     SISTEMA VETERINARIA - MÓDULO CITAS    ");
                 Console.WriteLine("==========================================");
-                Console.WriteLine("1. Gestión de Clientes");
-                Console.WriteLine("2. Programar Cita Médica");
-                Console.WriteLine("3. Atender Siguiente Cita");
-                Console.WriteLine("4. Consultar Citas Pendientes");
-                Console.WriteLine("5. Salir");
+                Console.WriteLine("1. Programar Cita Médica");
+                Console.WriteLine("2. Actualizar / Atender Cita ");
+                Console.WriteLine("3. Consultar Información ");
+                Console.WriteLine("4. Salir");
                 Console.Write("\nSeleccione una opción: ");
 
-                try
+                if (!int.TryParse(Console.ReadLine(), out opcion))
                 {
-                    string entrada = Console.ReadLine();
-                    if (!int.TryParse(entrada, out opcion))
-                    {
-                        throw new DatoInvalidoException("Debe ingresar un número válido.");
-                    }
+                    Console.WriteLine("\n[Error]: Debe ingresar un número válido.");
+                    Console.ReadKey();
+                    continue;
+                }
 
-                    switch (opcion)
-                    {
+                switch (opcion)
+                {
                     case 1:
-                        MenuClientes();
-                    break;
-                        case 2:
                         ProgramarCita();
                         break;
+                    case 2:
+                        MenuActualizarCita();
+                        break;
                     case 3:
-                        AtenderCita();
+                        MenuConsultarInformacion();
                         break;
                     case 4:
-                        ConsultarCitasPendientes();
-                        break;
-                    case 5:
                         Console.WriteLine("\n¡Gracias por usar el sistema! Saliendo...");
                         break;
                     default:
-                        Console.WriteLine("\nOpción no válida. Intente de nuevo.");
+                        Console.WriteLine("\nOpción no válida.");
                         break;
-                    }
-                }
-                catch (DatoInvalidoException ex)
-                {
-                    Console.WriteLine($"\n[Error de Validación]: {ex.Message}");
-                }
-                catch (ClienteNoEncontradoException ex)
-                {
-                    Console.WriteLine($"\n[Error]: {ex.Message}");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"\n[Error Inesperado]: {ex.Message}");
                 }
 
-                if (opcion != 5)
+                if (opcion != 4)
                 {
                     Console.WriteLine("\nPresione cualquier tecla para continuar...");
                     Console.ReadKey();
                 }
 
-            } while (opcion != 5);
+            } while (opcion != 4);
         }
 
-        //Crud de clientes
-
-        static void MenuClientes()
-        {
-            int opcionCliente = 0;
-            do
-            {
-                Console.Clear();
-                Console.WriteLine("--- GESTIÓN DE CLIENTES PROPIETARIOS ---");
-                Console.WriteLine("1. Registrar Cliente");
-                Console.WriteLine("2. Consultar / Listar Clientes");
-                Console.WriteLine("3. Actualizar Cliente");
-                Console.WriteLine("4. Eliminar Cliente");
-                Console.WriteLine("5. Volver al Menú Principal");
-                Console.Write("\nSeleccione una opción: ");
-
-                if (!int.TryParse(Console.ReadLine(), out opcionCliente))
-                {
-                    throw new DatoInvalidoException("Entrada numérica inválida.");
-                }
-
-                switch (opcionCliente)
-                {
-                    case 1:
-                        RegistrarCliente();
-                        break;
-                    case 2:
-                        ListarClientes();
-                        break;
-                    case 3:
-                        ActualizarCliente();
-                        break;
-                    case 4:
-                        EliminarCliente();
-                        break;
-                    case 5:
-                        break;
-                    default:
-                        Console.WriteLine("Opción incorrecta.");
-                        break;
-                }
-
-                if (opcionCliente != 5)
-                {
-                    Console.WriteLine("\nPresione una tecla para continuar...");
-                    Console.ReadKey();
-                }
-
-            } while (opcionCliente != 5);
-        }
-
-        static void RegistrarCliente()
-        {
-            Console.Clear();
-            Console.WriteLine("--- REGISTRAR NUEVO CLIENTE ---");
-            ClientePropietario nuevo = new ClientePropietario();
-
-            Console.Write("Ingrese Identificación: ");
-            nuevo.Id = Console.ReadLine();
-
-            // Validar si ya existe
-            if (listaClientes.Exists(c => c.Id == nuevo.Id))
-            {
-                throw new DatoInvalidoException("Ya existe un cliente registrado con esta identificación.");
-            }
-
-            Console.Write("Ingrese Nombre completo: ");
-            nuevo.Nombre = Console.ReadLine();
-
-            Console.Write("Ingrese Teléfono: ");
-            nuevo.Telefono = Console.ReadLine();
-
-            Console.Write("Ingrese Correo: ");
-            nuevo.Correo = Console.ReadLine();
-
-            Console.Write("Ingrese Dirección: ");
-            nuevo.Direccion = Console.ReadLine();
-
-            nuevo.FechaRegistro = DateTime.Now;
-
-            if (nuevo.ValidarDatos())
-            {
-                listaClientes.Add(nuevo);
-                Console.WriteLine("\nCliente registrado exitosamente en la lista");
-            }
-            else
-            {
-                throw new DatoInvalidoException("Los datos ingresados no cumplen con las validaciones.");
-            }
-        }
-
-        static void ListarClientes()
-        {
-            Console.Clear();
-            Console.WriteLine("--- LISTA DE CLIENTES REGISTRADOS ---");
-            if (listaClientes.Count == 0)
-            {
-                Console.WriteLine("No hay clientes registrados actualmente.");
-                return;
-            }
-
-            foreach (var cliente in listaClientes)
-            {
-                Console.WriteLine($"-----------------------------------");
-                Console.WriteLine($"ID: {cliente.Id}");
-                Console.WriteLine($"Nombre: {cliente.Nombre}");
-                Console.WriteLine($"Teléfono: {cliente.Telefono}");
-                Console.WriteLine($"Correo: {cliente.Correo}");
-                Console.WriteLine($"Dirección: {cliente.Direccion}");
-                Console.WriteLine($"Fecha Registro: {cliente.FechaRegistro}");
-            }
-        }
-
-        static void ActualizarCliente()
-        {
-            Console.Clear();
-            Console.WriteLine("--- ACTUALIZAR CLIENTE ---");
-            Console.Write("Ingrese la Identificación del cliente a actualizar: ");
-            string idBuscado = Console.ReadLine();
-
-            ClientePropietario cliente = listaClientes.Find(c => c.Id == idBuscado);
-            if (cliente == null)
-            {
-                throw new ClienteNoEncontradoException("No se encontró ningún cliente con la identificación proporcionada.");
-            }
-
-            Console.Write($"Nuevo Nombre (Actual: {cliente.Nombre}): ");
-            string nombre = Console.ReadLine();
-            if (!string.IsNullOrEmpty(nombre)) cliente.Nombre = nombre;
-
-            Console.Write($"Nuevo Teléfono (Actual: {cliente.Telefono}): ");
-            string tel = Console.ReadLine();
-            if (!string.IsNullOrEmpty(tel)) cliente.Telefono = tel;
-
-            Console.Write($"Nuevo Correo (Actual: {cliente.Correo}): ");
-            string correo = Console.ReadLine();
-            if (!string.IsNullOrEmpty(correo)) cliente.Correo = correo;
-
-            Console.Write($"Nueva Dirección (Actual: {cliente.Direccion}): ");
-            string dir = Console.ReadLine();
-            if (!string.IsNullOrEmpty(dir)) cliente.Direccion = dir;
-
-            Console.WriteLine("\nCliente actualizado con éxito");
-        }
-
-        static void EliminarCliente()
-        {
-            Console.Clear();
-            Console.WriteLine("--- ELIMINAR CLIENTE ---");
-            Console.Write("Ingrese la Identificación del cliente a eliminar: ");
-            string idBuscado = Console.ReadLine();
-
-            ClientePropietario cliente = listaClientes.Find(c => c.Id == idBuscado);
-            if (cliente == null)
-            {
-                throw new ClienteNoEncontradoException("No se encontró el cliente que desea eliminar.");
-            }
-
-            listaClientes.Remove(cliente);
-            Console.WriteLine("\nCliente eliminado de la lista correctamente");
-        }
-
-        // Gestion de citas
+        // ==========================================
+        // 1. PROGRAMAR CITA MÉDICA (Inserción en BD)
+        // ==========================================
         static void ProgramarCita()
         {
             Console.Clear();
             Console.WriteLine("--- PROGRAMAR NUEVA CITA MÉDICA ---");
-            CistasMedicas nuevaCita = new CistasMedicas();
 
-            Console.Write("Ingrese Nombre del Veterinario: ");
-            nuevaCita.NombreVeterinario = Console.ReadLine();
+            Console.Write("Ingrese el Código del Veterinario (ej. VET-001): ");
+            string codigoVet = Console.ReadLine();
 
-            Console.Write("Ingrese Motivo de Consulta: ");
-            nuevaCita.MotivoConsulta = Console.ReadLine();
+            Console.Write("Ingrese el Motivo de la Consulta: ");
+            string motivo = Console.ReadLine();
 
-            nuevaCita.Fecha = DateTime.Today;
-            nuevaCita.Hora = DateTime.Now.TimeOfDay;
-            nuevaCita.EstadoCita = true; // Activa
+            // Usamos la fecha y hora actual del sistema por defecto para asegurar el formato correcto
+            DateTime fechaCita = DateTime.Today;
+            TimeSpan horaCita = DateTime.Now.TimeOfDay;
 
-            // Agregar a la cola
-            colaCitas.Enqueue(nuevaCita);
-            nuevaCita.ProgramarCitas();
+            using (SqlConnection conexion = new SqlConnection(connectionString))
+            {
+                try
+                {
+                    conexion.Open();
+                  
+                    string query = "INSERT INTO CitasMedicas (IdCodigoVeterinario, fecha, hora, motivoConsulta, estadoCita) " +
+                                   "VALUES (@CodigoVet, @Fecha, @Hora, @Motivo, 1)";
+
+                    using (SqlCommand comando = new SqlCommand(query, conexion))
+                    {
+                        comando.Parameters.AddWithValue("@CodigoVet", codigoVet);
+                        comando.Parameters.AddWithValue("@Fecha", fechaCita);
+                        comando.Parameters.AddWithValue("@Hora", horaCita);
+                        comando.Parameters.AddWithValue("@Motivo", motivo);
+
+                        comando.ExecuteNonQuery();
+                        Console.WriteLine("\n¡Cita médica programada y guardada en la base de datos con éxito!");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"\n[Error al guardar la cita]: {ex.Message}");
+                }
+            }
         }
 
-        static void AtenderCita()
+        // ==========================================
+        // 2. ACTUALIZAR / ATENDER CITA
+        // ==========================================
+        static void MenuActualizarCita()
         {
             Console.Clear();
-            Console.WriteLine("--- ATENCIÓN DE CITAS EN COLA ---");
-            if (colaCitas.Count == 0)
-            {
-                Console.WriteLine("No hay citas pendientes en la cola.");
-                return;
-            }
+            Console.WriteLine("--- ACTUALIZAR / ATENDER CITA ---");
+            Console.WriteLine("1. Cambiar estado de Cita (Pendiente a Terminada)");
+            Console.Write("\nSeleccione una opción: ");
 
-            // Sacar de la cola la siguiente cita a atender
-            CistasMedicas citaAtendida = colaCitas.Dequeue();
-            Console.WriteLine($"Atendiendo cita con Dr(a). {citaAtendida.NombreVeterinario}");
-            Console.WriteLine($"Motivo: {citaAtendida.MotivoConsulta}");
-            Console.WriteLine("La cita ha sido procesada y removida de la cola con éxito");
+            string subOp = Console.ReadLine();
+            if (subOp == "1")
+            {
+                // Aquí puedes implementar el UPDATE para cambiar el estadoCita a 0 (terminada/cancelada)
+                Console.WriteLine("\n[Módulo de actualización de estado en desarrollo...]");
+            }
+            else
+            {
+                Console.WriteLine("\nOpción inválida.");
+            }
         }
 
-        static void ConsultarCitasPendientes()
+        // ==========================================
+        // 3. CONSULTAR INFORMACIÓN
+        // ==========================================
+        static void MenuConsultarInformacion()
         {
             Console.Clear();
-            Console.WriteLine("--- CITAS PENDIENTES EN COLA ---");
-            if (colaCitas.Count == 0)
-            {
-                Console.WriteLine("No hay citas en espera.");
-                return;
-            }
+            Console.WriteLine("--- CONSULTAR INFORMACIÓN ---");
+            Console.WriteLine("1. Ver Citas Registradas en la BD");
+            Console.Write("\nSeleccione una opción: ");
 
-            int posicion = 1;
-            foreach (var cita in colaCitas)
+            string subOp = Console.ReadLine();
+            if (subOp == "1")
             {
-                Console.WriteLine($"{posicion}. Veterinario: {cita.NombreVeterinario} | Motivo: {cita.MotivoConsulta} | Hora: {cita.Hora}");
-                posicion++;
+                // Aquí tus compañeros o tú pueden agregar un SELECT con SqlDataReader para listar las citas
+                Console.WriteLine("\n[Módulo de consulta de citas en desarrollo...]");
+            }
+            else
+            {
+                Console.WriteLine("\nOpción inválida.");
             }
         }
     }

@@ -1,3 +1,6 @@
+-- =================================================================
+-- CREACIÓN Y CONFIGURACIÓN DE LA BASE DE DATOS: VeterinariaDB
+-- =================================================================
 CREATE DATABASE VeterinariaDB;
 GO
 
@@ -8,15 +11,16 @@ GO
 -- 1. TABLA: CATEGORIA (Especies / Categorías de animales)
 -- =================================================================
 CREATE TABLE Categoria(
-    IdEspecie INT IDENTITY PRIMARY KEY,
+    IdEspecie INT IDENTITY(1,1) PRIMARY KEY,
     nombreCategoria VARCHAR(50) NOT NULL UNIQUE
 );
+GO
 
 -- =================================================================
 -- 2. TABLA: CLIENTE PROPIETARIO
 -- =================================================================
 CREATE TABLE ClientePropietario(
-    IdCliente INT IDENTITY PRIMARY KEY,
+    IdCliente INT IDENTITY(1,1) PRIMARY KEY,
     Identificacion VARCHAR(20) NOT NULL UNIQUE,
     nombre VARCHAR(80) NOT NULL,
     telefono VARCHAR(20),
@@ -24,12 +28,13 @@ CREATE TABLE ClientePropietario(
     direccion VARCHAR(150),
     fechaRegistro DATETIME DEFAULT GETDATE()
 );
+GO
 
 -- =================================================================
 -- 3. TABLA: ANIMALES (Mascotas)
 -- =================================================================
 CREATE TABLE Animales(
-    IdAnimal INT IDENTITY PRIMARY KEY,
+    IdAnimal INT IDENTITY(1,1) PRIMARY KEY,
     nombre VARCHAR(50) NOT NULL,
     IdEspecie INT REFERENCES Categoria(IdEspecie),
     sexo VARCHAR(15),
@@ -40,12 +45,13 @@ CREATE TABLE Animales(
     fechaNacimiento DATE,
     estadoSalud BIT -- 1 = Estable/Sano, 0 = Crítico
 );
+GO
 
 -- =================================================================
 -- 4. TABLA: VETERINARIOS (Personal médico)
 -- =================================================================
 CREATE TABLE Veterinarios(
-    IdVeterinario INT IDENTITY PRIMARY KEY,
+    IdVeterinario INT IDENTITY(1,1) PRIMARY KEY,
     IdCodigoVeterinario VARCHAR(20) NOT NULL UNIQUE,
     nombre VARCHAR(80) NOT NULL,
     especialidad VARCHAR(50),
@@ -55,32 +61,32 @@ CREATE TABLE Veterinarios(
     telefono VARCHAR(20),
     correo VARCHAR(80)
 );
+GO
 
 -- =================================================================
 -- 5. TABLA: INVENTARIO Y MEDICAMENTOS
 -- =================================================================
 CREATE TABLE Medicamentos(
-    IdMedicamento INT IDENTITY PRIMARY KEY,
+    IdMedicamento INT IDENTITY(1,1) PRIMARY KEY,
     nombreMedicamento VARCHAR(80) NOT NULL,
-    laboratorioFabric vARCHAR(80) -- o laboratorioFabric
+    laboratorioFabricante VARCHAR(80)
 );
-
--- Nota: Si usas el nombre exacto de la columna del diagrama para laboratorio:
-ALTER TABLE Medicamentos ADD laboratorioFabricante VARCHAR(80);
+GO
 
 CREATE TABLE Inventario(
-    IdInventario INT IDENTITY PRIMARY KEY,
+    IdInventario INT IDENTITY(1,1) PRIMARY KEY,
     IdMedicamento INT REFERENCES Medicamentos(IdMedicamento),
     cantidadDisponible INT NOT NULL,
     fechaVencimiento DATE,
     dosis INT
 );
+GO
 
 -- =================================================================
 -- 6. TABLA: DIAGNOSTICOS Y TRATAMIENTOS
 -- =================================================================
 CREATE TABLE Diagnosticos(
-    IdTratamiento INT IDENTITY PRIMARY KEY,
+    IdTratamiento INT IDENTITY(1,1) PRIMARY KEY,
     IdAnimal INT REFERENCES Animales(IdAnimal),
     tratamientoEspecial VARCHAR(100),
     nombreMedicamento VARCHAR(80),
@@ -91,12 +97,13 @@ CREATE TABLE Diagnosticos(
     duracionTratamiento INT, -- en días
     observaciones TEXT
 );
+GO
 
 -- =================================================================
 -- 7. TABLA: CITAS MÉDICAS
 -- =================================================================
 CREATE TABLE CitasMedicas(
-    IdCita INT IDENTITY PRIMARY KEY,
+    IdCita INT IDENTITY(1,1) PRIMARY KEY,
     IdCodigoVeterinario VARCHAR(20) REFERENCES Veterinarios(IdCodigoVeterinario),
     IdTratamiento INT REFERENCES Diagnosticos(IdTratamiento),
     fecha DATE NOT NULL,
@@ -104,12 +111,13 @@ CREATE TABLE CitasMedicas(
     motivoConsulta VARCHAR(150),
     estadoCita BIT -- 1 = Activa/Programada, 0 = Cancelada
 );
+GO
 
 -- =================================================================
 -- 8. TABLAS DE VENTAS Y FACTURACIÓN
 -- =================================================================
 CREATE TABLE Venta(
-    IdVenta INT IDENTITY PRIMARY KEY,
+    IdVenta INT IDENTITY(1,1) PRIMARY KEY,
     IdCodigoVeterinario VARCHAR(20) REFERENCES Veterinarios(IdCodigoVeterinario),
     IdCliente INT REFERENCES ClientePropietario(IdCliente),
     fecha DATETIME DEFAULT GETDATE(),
@@ -119,11 +127,23 @@ CREATE TABLE Venta(
     descuento DECIMAL(10,2) DEFAULT 0,
     total DECIMAL(10,2)
 );
+GO
 
 CREATE TABLE LineaVenta(
-    IdDetalle INT IDENTITY PRIMARY KEY,
+    IdDetalle INT IDENTITY(1,1) PRIMARY KEY,
     IdVenta INT REFERENCES Venta(IdVenta),
-    IdAnimal INT REFERENCES Animales(IdAnimal), -- Opcional si la venta está ligada a un servicio de animal
+    IdAnimal INT REFERENCES Animales(IdAnimal), 
     cantidad INT NOT NULL,
     totalLinea DECIMAL(10,2)
 );
+GO
+
+-- =================================================================
+-- 9. DATOS DE PRUEBA: DOCTORES INICIALES
+-- =================================================================
+INSERT INTO Veterinarios (IdCodigoVeterinario, nombre, especialidad, horario, anhosExperiencia, salario, telefono, correo) 
+VALUES 
+('VET-001', 'Dra. María Gómez', 'Caninos y Felinos', 'Lunes a Viernes 8am-4pm', 5, 850.00, '8811-2233', 'mgomez@veterinaria.com'),
+('VET-002', 'Dr. Carlos Ramírez', 'Cirugía y Urgencias', 'Lunes a Sábado 1pm-9pm', 8, 1200.00, '8844-5566', 'cramirez@veterinaria.com'),
+('VET-003', 'Dra. Sofía Vargas', 'Animales Exóticos', 'Martes a Sábado 8am-4pm', 3, 750.00, '8877-8899', 'svargas@veterinaria.com');
+GO
