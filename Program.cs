@@ -7,7 +7,7 @@ namespace ProyectoVeterinaria
     internal class Program
     {
 
-        static string connectionString = "Server=localhost\\SQLEXPRESS02;Database=VeterinariaDB;Trusted_Connection=True;Trust Server Certificate=True;";
+        static string connectionString = "Server=localhost;Database=VeterinariaDB;Trusted_Connection=True;Trust Server Certificate=True;";
 
         static void Main(string[] args)
         {
@@ -37,7 +37,7 @@ namespace ProyectoVeterinaria
                         ProgramarCita();
                         break;
                     case 2:
-                        MenuActualizarCita();
+                        ActualizarCita();
                         break;
                     case 3:
                         MenuConsultarInformacion();
@@ -162,27 +162,117 @@ namespace ProyectoVeterinaria
         }
 
         // ==========================================
-        // 2. ACTUALIZAR / ATENDER CITA
+        // 2. ACTUALIZAR CITA MÉDICA
         // ==========================================
-        static void MenuActualizarCita()
+        static void ActualizarCita()
         {
             Console.Clear();
-            Console.WriteLine("--- ACTUALIZAR / ATENDER CITA ---");
-            Console.WriteLine("1. Cambiar estado de Cita (Pendiente a Terminada)");
-            Console.Write("\nSeleccione una opción: ");
+            Console.WriteLine("--- ACTUALIZAR CITA MÉDICA ---");
 
-            string subOp = Console.ReadLine();
-            if (subOp == "1")
+            string queryList = "SELECT IdCita, IdCodigoVeterinario, fecha, hora, motivoConsulta, estadoCita FROM CitasMedicas";
+
+            using (SqlConnection conexion = new SqlConnection(connectionString))
             {
-                // Aquí puedes implementar el UPDATE para cambiar el estadoCita a 0 (terminada/cancelada)
-                Console.WriteLine("\n[Módulo de actualización de estado en desarrollo...]");
+                try
+                {
+                    conexion.Open();
+
+                    using (SqlCommand cmdList = new SqlCommand(queryList, conexion))
+                    {
+                        using (SqlDataReader reader = cmdList.ExecuteReader())
+                        {
+                            if (!reader.HasRows)
+                            {    
+                                // muestra errores si la base de datos esta vacia
+                                Console.WriteLine("\n[Advertencia]: No hay citas registradas para actualizar.");
+                                return;
+                            }
+                            // muestra una lista de citas agregas para que el usuario vea el ID de la cita
+                            Console.WriteLine("\n[Citas Registradas]:");
+                            Console.WriteLine("--------------------------------------------------------------------------------");
+                            Console.WriteLine("ID Cita | Dr. Código | Fecha      | Hora     | Motivo         | Estado");
+                            Console.WriteLine("--------------------------------------------------------------------------------");
+                            while (reader.Read())
+                            {
+                                string idCita = reader["IdCita"].ToString();
+                                string codVet = reader["IdCodigoVeterinario"].ToString();
+                                string fecha = Convert.ToDateTime(reader["fecha"]).ToShortDateString();
+                                string hora = reader["hora"].ToString();
+                                string motivo = reader["motivoConsulta"].ToString();
+
+                                bool estadoCita = reader.GetBoolean(reader.GetOrdinal("estadoCita"));
+                                string estadoTexto = estadoCita ? "Pendiente" : "Terminada";
+
+                                Console.WriteLine($"{idCita}\t| {codVet}\t| {fecha} | {hora} | {motivo}\t\t\t| {estadoTexto}");
+                            }
+                            Console.WriteLine("--------------------------------------------------------------------------------");
+                        }
+                    }
+                    // modifica la informacion solicita 
+                    Console.Write("\nIngrese el ID de la Cita que desea actualizar: ");
+                    if (!int.TryParse(Console.ReadLine(), out int idCitaModificar))
+                    {
+                        Console.WriteLine("\n[Error]: ID inválido.");
+                        return;
+                    }
+
+                    Console.WriteLine("\n¿Qué desea actualizar?");
+                    Console.WriteLine("1. Cambiar Estado (0: Terminada, 1: Pendiente)");
+                    Console.WriteLine("2. Cambiar Motivo de Consulta");
+                    Console.Write("Seleccione una opción: ");
+                    string opcionMod = Console.ReadLine();
+
+                    string queryUpdate = "";
+                    SqlCommand cmdUpdate = null;
+
+                    if (opcionMod == "1")
+                    {
+                        Console.Write("Ingrese el nuevo estado (0: Terminada, 1: Pendiente): ");
+                        int valEstado = int.Parse(Console.ReadLine()!);
+                        //actualiza la informacion a la base de datos 
+                        queryUpdate = "UPDATE CitasMedicas SET estadoCita = @EstadoParam WHERE IdCita = @IdCitaParam";
+                        cmdUpdate = new SqlCommand(queryUpdate, conexion);
+                        cmdUpdate.Parameters.AddWithValue("@EstadoParam", valEstado);
+                        cmdUpdate.Parameters.AddWithValue("@IdCitaParam", idCitaModificar);
+                    }
+                    else if (opcionMod == "2")
+                    {
+                        Console.Write("Ingrese el nuevo motivo de consulta: ");
+                        string nuevoMotivo = Console.ReadLine();
+
+                        queryUpdate = "UPDATE CitasMedicas SET motivoConsulta = @MotivoParam WHERE IdCita = @IdCitaParam";
+                        cmdUpdate = new SqlCommand(queryUpdate, conexion);
+                        cmdUpdate.Parameters.AddWithValue("@MotivoParam", nuevoMotivo);
+                        cmdUpdate.Parameters.AddWithValue("@IdCitaParam", idCitaModificar);
+                    }
+                    else
+                    {
+                        // muestra error si se digita un  numero incorrecto 
+                        Console.WriteLine("\n[Error]: Opción no válida.");
+                        return;
+                    }
+
+                    int filasAfectadas = cmdUpdate.ExecuteNonQuery();
+                    if (filasAfectadas > 0)
+                    {
+                        Console.WriteLine("\n¡Cita actualizada con éxito!");
+                    }
+                    else
+                    {
+                        Console.WriteLine("\n[Aviso]: No se encontró ninguna cita con ese ID.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"\n[Error]: {ex.Message}");
+                }
             }
-            else
-            {
-                Console.WriteLine("\nOpción inválida.");
-            }
+            
+            Console.WriteLine("\nPresione cualquier tecla para volver al menú principal...");
+            Console.ReadKey();
+
+
         }
-
         // ==========================================
         // 3. CONSULTAR INFORMACIÓN
         // ==========================================
@@ -203,6 +293,15 @@ namespace ProyectoVeterinaria
             {
                 Console.WriteLine("\nOpción inválida.");
             }
+
+
+            
+                }
+            }
         }
-    }
-}
+    
+
+
+
+
+   

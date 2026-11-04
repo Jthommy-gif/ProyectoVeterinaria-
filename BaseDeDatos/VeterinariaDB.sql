@@ -136,14 +136,50 @@ CREATE TABLE LineaVenta(
     cantidad INT NOT NULL,
     totalLinea DECIMAL(10,2)
 );
+Go
+
+-- =================================================================
+--  DATOS DE PRUEBA: CATEGORÍAS (Especies)
+-- =================================================================
+INSERT INTO Categoria (nombreCategoria) VALUES 
+('Canino'),
+('Felino'),
+('Exótico');
 GO
 
 -- =================================================================
--- 9. DATOS DE PRUEBA: DOCTORES INICIALES
+-- 2. DATOS DE PRUEBA: CLIENTES (Propietarios / Personas)
 -- =================================================================
-INSERT INTO Veterinarios (IdCodigoVeterinario, nombre, especialidad, horario, anhosExperiencia, salario, telefono, correo) 
-VALUES 
-('VET-001', 'Dra. María Gómez', 'Caninos y Felinos', 'Lunes a Viernes 8am-4pm', 5, 850.00, '8811-2233', 'mgomez@veterinaria.com'),
-('VET-002', 'Dr. Carlos Ramírez', 'Cirugía y Urgencias', 'Lunes a Sábado 1pm-9pm', 8, 1200.00, '8844-5566', 'cramirez@veterinaria.com'),
-('VET-003', 'Dra. Sofía Vargas', 'Animales Exóticos', 'Martes a Sábado 8am-4pm', 3, 750.00, '8877-8899', 'svargas@veterinaria.com');
+INSERT INTO ClientePropietario (Identificacion, nombre, telefono, correo, direccion) VALUES 
+('101230456', 'Ana María Torres', '8301-1122', 'atorres@gmail.com', 'San José, Sabana'),
+('204560789', 'Luis Fernando Castro', '8402-3344', 'lcastro@yahoo.com', 'Alajuela, Centro'),
+('307890123', 'Carla Montero Rojas', '8503-5566', 'cmontero@hotmail.com', 'Heredia, San Francisco');
 GO
+
+-- =================================================================
+-- 3. DATOS DE PRUEBA: ANIMALES (Mascotas de los clientes)
+-- =================================================================
+-- Nota: IdEspecie 1=Canino, 2=Felino, 3=Exótico
+INSERT INTO Animales (nombre, IdEspecie, sexo, raza, edad, peso, color, fechaNacimiento, estadoSalud) VALUES 
+('Firulais', 1, 'Macho', 'Golden Retriever', 3, 28.5, 'Dorado', '2023-01-15', 1),
+('Michi', 2, 'Hembra', 'Siamés', 2, 4.2, 'Beige/Café', '2024-05-10', 1),
+('Kiko', 3, 'Macho', 'Iguana Verde', 1, 1.5, 'Verde', '2025-02-20', 1);
+GO
+
+-- =================================================================
+-- 4. DATOS DE PRUEBA: DIAGNÓSTICOS Y TRATAMIENTOS
+-- =================================================================
+INSERT INTO Diagnosticos (IdAnimal, tratamientoEspecial, nombreMedicamento, controlPeriodico, nombreTratamineto, precioTratamiento, descripTratamiento, duracionTratamiento, observaciones) VALUES 
+(1, 'Ninguno', 'Amoxicilina', 'Mensual', 'Limpieza y Antibiótico', 25.00, 'Infección leve en la piel por alergia estacional.', 7, 'Revisar evolución en una semana.'),
+(2, 'Control de peso', 'Desparasitante X', 'Anual', 'Desparasitación general', 15.00, 'Aplicación de dosis preventiva.', 1, 'Paciente en buen estado.'),
+(3, 'Calcio extra', 'Suplemento Vitamínico', 'Trimestral', 'Revisión de escamas', 20.00, 'Deficiencia leve de calcio.', 15, 'Mejorar iluminación UVB.');
+GO
+
+-- =================================================================
+-- 5. DATOS DE PRUEBA: CITAS MÉDICAS
+-- =================================================================
+INSERT INTO CitasMedicas (IdCodigoVeterinario, IdTratamiento, fecha, hora, motivoConsulta, estadoCita) VALUES 
+('VET-001', 1, '2026-06-10', '09:00:00', 'Control por alergia en la piel', 1),
+('VET-002', 2, '2026-06-11', '14:30:00', 'Vacunación y desparasitación', 1),
+('VET-003', 3, '2026-06-12', '10:15:00', 'Revisión general de rutina', 1);
+go
