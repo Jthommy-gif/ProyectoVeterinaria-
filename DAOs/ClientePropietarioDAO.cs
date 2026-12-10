@@ -5,13 +5,25 @@ using ProyectoVeterinaria.DTOs;
 
 namespace ProyectoVeterinaria.DAOs
 {
-    public class ClientePropietarioDAO
+    internal class ClientePropietarioDAO
     {
-        private readonly string _cadenaConexion;
+        private readonly string? _cadenaConexion;
+
+        public ClientePropietarioDAO()
+        {
+            _cadenaConexion = null;
+        }
 
         public ClientePropietarioDAO(string cadenaConexion)
         {
             _cadenaConexion = cadenaConexion;
+        }
+
+        private SqlConnection CrearConexion()
+        {
+            return string.IsNullOrWhiteSpace(_cadenaConexion)
+                ? ConexionBD.ObtenerConexion()
+                : new SqlConnection(_cadenaConexion);
         }
 
         public int Insertar(ClientePropietarioDTO cliente)
@@ -21,8 +33,8 @@ namespace ProyectoVeterinaria.DAOs
                 VALUES (@Identificacion, @Nombre, @Telefono, @Correo, @Direccion, @FechaRegistro);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
-            using var conexion = new SqlConnection(_cadenaConexion);
-            using var comando = new SqlCommand(query, conexion);
+            using SqlConnection conexion = CrearConexion();
+            using SqlCommand comando = new SqlCommand(query, conexion);
             comando.Parameters.AddWithValue("@Identificacion", cliente.Identificacion);
             comando.Parameters.AddWithValue("@Nombre", cliente.Nombre);
             comando.Parameters.AddWithValue("@Telefono", cliente.Telefono);
@@ -32,7 +44,8 @@ namespace ProyectoVeterinaria.DAOs
                 cliente.FechaRegistro == default ? DateTime.Now : cliente.FechaRegistro);
 
             conexion.Open();
-            return Convert.ToInt32(comando.ExecuteScalar());
+            object? result = comando.ExecuteScalar();
+            return result != null && result != DBNull.Value ? Convert.ToInt32(result) : 0;
         }
 
         public List<ClientePropietarioDTO> ObtenerTodos()
@@ -43,11 +56,11 @@ namespace ProyectoVeterinaria.DAOs
                 FROM ClientePropietario
                 ORDER BY nombre;";
 
-            using var conexion = new SqlConnection(_cadenaConexion);
-            using var comando = new SqlCommand(query, conexion);
+            using SqlConnection conexion = CrearConexion();
+            using SqlCommand comando = new SqlCommand(query, conexion);
 
             conexion.Open();
-            using var reader = comando.ExecuteReader();
+            using SqlDataReader reader = comando.ExecuteReader();
             while (reader.Read())
             {
                 lista.Add(MapearCliente(reader));
@@ -62,12 +75,12 @@ namespace ProyectoVeterinaria.DAOs
                 FROM ClientePropietario
                 WHERE Identificacion = @Identificacion;";
 
-            using var conexion = new SqlConnection(_cadenaConexion);
-            using var comando = new SqlCommand(query, conexion);
+            using SqlConnection conexion = CrearConexion();
+            using SqlCommand comando = new SqlCommand(query, conexion);
             comando.Parameters.AddWithValue("@Identificacion", identificacion);
 
             conexion.Open();
-            using var reader = comando.ExecuteReader();
+            using SqlDataReader reader = comando.ExecuteReader();
             return reader.Read() ? MapearCliente(reader) : null;
         }
 
@@ -81,8 +94,8 @@ namespace ProyectoVeterinaria.DAOs
                     direccion = @Direccion
                 WHERE Identificacion = @Identificacion;";
 
-            using var conexion = new SqlConnection(_cadenaConexion);
-            using var comando = new SqlCommand(query, conexion);
+            using SqlConnection conexion = CrearConexion();
+            using SqlCommand comando = new SqlCommand(query, conexion);
             comando.Parameters.AddWithValue("@Identificacion", cliente.Identificacion);
             comando.Parameters.AddWithValue("@Nombre", cliente.Nombre);
             comando.Parameters.AddWithValue("@Telefono", cliente.Telefono);
@@ -97,8 +110,8 @@ namespace ProyectoVeterinaria.DAOs
         {
             const string query = "DELETE FROM ClientePropietario WHERE Identificacion = @Identificacion;";
 
-            using var conexion = new SqlConnection(_cadenaConexion);
-            using var comando = new SqlCommand(query, conexion);
+            using SqlConnection conexion = CrearConexion();
+            using SqlCommand comando = new SqlCommand(query, conexion);
             comando.Parameters.AddWithValue("@Identificacion", identificacion);
 
             conexion.Open();
@@ -109,13 +122,13 @@ namespace ProyectoVeterinaria.DAOs
         {
             return new ClientePropietarioDTO
             {
-                IdCliente = reader.GetInt32(reader.GetOrdinal("IdCliente")),
-                Identificacion = reader.GetString(reader.GetOrdinal("Identificacion")),
-                Nombre = reader.GetString(reader.GetOrdinal("nombre")),
-                Telefono = reader.IsDBNull(reader.GetOrdinal("telefono")) ? string.Empty : reader.GetString(reader.GetOrdinal("telefono")),
-                Correo = reader.IsDBNull(reader.GetOrdinal("correo")) ? string.Empty : reader.GetString(reader.GetOrdinal("correo")),
-                Direccion = reader.IsDBNull(reader.GetOrdinal("direccion")) ? string.Empty : reader.GetString(reader.GetOrdinal("direccion")),
-                FechaRegistro = reader.IsDBNull(reader.GetOrdinal("fechaRegistro")) ? DateTime.MinValue : reader.GetDateTime(reader.GetOrdinal("fechaRegistro"))
+                IdCliente = reader["IdCliente"] != DBNull.Value ? Convert.ToInt32(reader["IdCliente"]) : 0,
+                Identificacion = reader["Identificacion"] != DBNull.Value ? reader["Identificacion"].ToString()! : string.Empty,
+                Nombre = reader["nombre"] != DBNull.Value ? reader["nombre"].ToString()! : string.Empty,
+                Telefono = reader["telefono"] != DBNull.Value ? reader["telefono"].ToString()! : string.Empty,
+                Correo = reader["correo"] != DBNull.Value ? reader["correo"].ToString()! : string.Empty,
+                Direccion = reader["direccion"] != DBNull.Value ? reader["direccion"].ToString()! : string.Empty,
+                FechaRegistro = reader["fechaRegistro"] != DBNull.Value ? Convert.ToDateTime(reader["fechaRegistro"]) : DateTime.MinValue
             };
         }
     }
