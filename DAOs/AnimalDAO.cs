@@ -11,8 +11,8 @@ namespace ProyectoVeterinaria.DAOs
         public int Insertar(AnimalDTO animal)
         {
             const string sql = @"
-                INSERT INTO Animales (nombre, IdEspecie, sexo, raza, edad, peso, color, fechaNacimiento, estadoSalud)
-                VALUES (@Nombre, @IdEspecie, @Sexo, @Raza, @Edad, @Peso, @Color, @FechaNacimiento, @EstadoSalud);
+                INSERT INTO Animales (nombre, IdEspecie, IdCliente, sexo, raza, edad, peso, color, fechaNacimiento, estadoSalud)
+                VALUES (@Nombre, @IdEspecie, @IdCliente, @Sexo, @Raza, @Edad, @Peso, @Color, @FechaNacimiento, @EstadoSalud);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
             using SqlConnection con = ConexionBD.ObtenerConexion();
@@ -30,9 +30,11 @@ namespace ProyectoVeterinaria.DAOs
             var lista = new List<AnimalDTO>();
             const string sql = @"
                 SELECT a.IdAnimal, a.nombre, a.IdEspecie, c.nombreCategoria,
+                       a.IdCliente, cp.nombre AS NombreCliente, cp.Identificacion AS IdentificacionCliente,
                        a.sexo, a.raza, a.edad, a.peso, a.color, a.fechaNacimiento, a.estadoSalud
                 FROM Animales a
                 LEFT JOIN Categoria c ON a.IdEspecie = c.IdEspecie
+                LEFT JOIN ClientePropietario cp ON a.IdCliente = cp.IdCliente
                 ORDER BY a.IdAnimal;";
 
             using SqlConnection con = ConexionBD.ObtenerConexion();
@@ -53,9 +55,11 @@ namespace ProyectoVeterinaria.DAOs
         {
             const string sql = @"
                 SELECT a.IdAnimal, a.nombre, a.IdEspecie, c.nombreCategoria,
+                       a.IdCliente, cp.nombre AS NombreCliente, cp.Identificacion AS IdentificacionCliente,
                        a.sexo, a.raza, a.edad, a.peso, a.color, a.fechaNacimiento, a.estadoSalud
                 FROM Animales a
                 LEFT JOIN Categoria c ON a.IdEspecie = c.IdEspecie
+                LEFT JOIN ClientePropietario cp ON a.IdCliente = cp.IdCliente
                 WHERE a.IdAnimal = @IdAnimal;";
 
             using SqlConnection con = ConexionBD.ObtenerConexion();
@@ -74,6 +78,7 @@ namespace ProyectoVeterinaria.DAOs
                 UPDATE Animales
                 SET nombre = @Nombre,
                     IdEspecie = @IdEspecie,
+                    IdCliente = @IdCliente,
                     sexo = @Sexo,
                     raza = @Raza,
                     edad = @Edad,
@@ -110,6 +115,7 @@ namespace ProyectoVeterinaria.DAOs
         {
             cmd.Parameters.AddWithValue("@Nombre", animal.Nombre);
             cmd.Parameters.AddWithValue("@IdEspecie", animal.IdEspecie > 0 ? animal.IdEspecie : DBNull.Value);
+            cmd.Parameters.AddWithValue("@IdCliente", animal.IdCliente > 0 ? animal.IdCliente : DBNull.Value);
             cmd.Parameters.AddWithValue("@Sexo", animal.Sexo);
             cmd.Parameters.AddWithValue("@Raza", animal.Raza);
             cmd.Parameters.AddWithValue("@Edad", animal.Edad);
@@ -128,6 +134,9 @@ namespace ProyectoVeterinaria.DAOs
                 Nombre = r["nombre"] != DBNull.Value ? r["nombre"].ToString()! : string.Empty,
                 IdEspecie = r["IdEspecie"] != DBNull.Value ? Convert.ToInt32(r["IdEspecie"]) : 0,
                 NombreCategoria = r["nombreCategoria"] != DBNull.Value ? r["nombreCategoria"].ToString() : null,
+                IdCliente = r["IdCliente"] != DBNull.Value ? Convert.ToInt32(r["IdCliente"]) : 0,
+                NombreCliente = r["NombreCliente"] != DBNull.Value ? r["NombreCliente"].ToString() : null,
+                IdentificacionCliente = r["IdentificacionCliente"] != DBNull.Value ? r["IdentificacionCliente"].ToString() : null,
                 Sexo = r["sexo"] != DBNull.Value ? r["sexo"].ToString()! : string.Empty,
                 Raza = r["raza"] != DBNull.Value ? r["raza"].ToString()! : string.Empty,
                 Edad = r["edad"] != DBNull.Value ? Convert.ToInt32(r["edad"]) : 0,

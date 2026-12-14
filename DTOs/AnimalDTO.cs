@@ -8,6 +8,9 @@ namespace ProyectoVeterinaria.DTOs
         public string Nombre { get; set; } = string.Empty;
         public int IdEspecie { get; set; }
         public string? NombreCategoria { get; set; }
+        public int IdCliente { get; set; }
+        public string? NombreCliente { get; set; }
+        public string? IdentificacionCliente { get; set; }
         public string Sexo { get; set; } = string.Empty;
         public string Raza { get; set; } = string.Empty;
         public int Edad { get; set; }

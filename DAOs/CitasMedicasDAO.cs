@@ -4,7 +4,7 @@ using Microsoft.Data.SqlClient;
 using ProyectoVeterinaria.Conexiones;
 using ProyectoVeterinaria.DTOs;
 
-namespace ProyectoVeterinaria
+namespace ProyectoVeterinaria.DAOs
 {
     public class CitasMedicasDAO
     {
@@ -44,13 +44,14 @@ namespace ProyectoVeterinaria
         public void ProgramarCita(CitaMedicaDTO cita)
         {
             string query = @"
-                INSERT INTO CitasMedicas (IdCodigoVeterinario, IdTratamiento, fecha, hora, motivoConsulta, estadoCita)
-                VALUES (@IdCodigoVeterinario, @IdTratamiento, @Fecha, @Hora, @MotivoConsulta, @EstadoCita);";
+                INSERT INTO CitasMedicas (IdCodigoVeterinario, IdAnimal, IdTratamiento, fecha, hora, motivoConsulta, estadoCita)
+                VALUES (@IdCodigoVeterinario, @IdAnimal, @IdTratamiento, @Fecha, @Hora, @MotivoConsulta, @EstadoCita);";
 
             using var conexion = ConexionBD.ObtenerConexion();
             using var cmd = new SqlCommand(query, conexion);
 
             cmd.Parameters.AddWithValue("@IdCodigoVeterinario", cita.IdCodigoVeterinario);
+            cmd.Parameters.AddWithValue("@IdAnimal", (object?)cita.IdAnimal ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@IdTratamiento", (object?)cita.IdTratamiento ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Fecha", cita.Fecha.Date);
             cmd.Parameters.AddWithValue("@Hora", cita.Hora);
@@ -66,9 +67,14 @@ namespace ProyectoVeterinaria
             var lista = new List<CitaMedicaDTO>();
             string query = @"
                 SELECT c.IdCita, c.IdCodigoVeterinario, v.nombre AS NombreVeterinario,
+                       c.IdAnimal, a.nombre AS NombreAnimal, cat.nombreCategoria AS NombreCategoriaAnimal,
+                       a.IdCliente, cp.nombre AS NombreCliente,
                        c.IdTratamiento, c.fecha, c.hora, c.motivoConsulta, c.estadoCita
                 FROM CitasMedicas c
                 LEFT JOIN Veterinarios v ON c.IdCodigoVeterinario = v.IdCodigoVeterinario
+                LEFT JOIN Animales a ON c.IdAnimal = a.IdAnimal
+                LEFT JOIN Categoria cat ON a.IdEspecie = cat.IdEspecie
+                LEFT JOIN ClientePropietario cp ON a.IdCliente = cp.IdCliente
                 WHERE 1 = 1";
 
             if (soloActivas)
@@ -94,6 +100,11 @@ namespace ProyectoVeterinaria
                     IdCita = Convert.ToInt32(reader["IdCita"]),
                     IdCodigoVeterinario = reader["IdCodigoVeterinario"] == DBNull.Value ? string.Empty : reader["IdCodigoVeterinario"].ToString() ?? string.Empty,
                     NombreVeterinario = reader["NombreVeterinario"] == DBNull.Value ? "N/D" : reader["NombreVeterinario"].ToString() ?? "N/D",
+                    IdAnimal = reader["IdAnimal"] == DBNull.Value ? null : Convert.ToInt32(reader["IdAnimal"]),
+                    NombreAnimal = reader["NombreAnimal"] == DBNull.Value ? "Sin animal" : reader["NombreAnimal"].ToString() ?? "Sin animal",
+                    NombreCategoriaAnimal = reader["NombreCategoriaAnimal"] == DBNull.Value ? string.Empty : reader["NombreCategoriaAnimal"].ToString() ?? string.Empty,
+                    IdCliente = reader["IdCliente"] == DBNull.Value ? null : Convert.ToInt32(reader["IdCliente"]),
+                    NombreCliente = reader["NombreCliente"] == DBNull.Value ? "Sin propietario" : reader["NombreCliente"].ToString() ?? "Sin propietario",
                     IdTratamiento = reader["IdTratamiento"] == DBNull.Value ? null : Convert.ToInt32(reader["IdTratamiento"]),
                     Fecha = Convert.ToDateTime(reader["fecha"]),
                     Hora = (TimeSpan)reader["hora"],

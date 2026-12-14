@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using ProyectoVeterinaria.DTOs;
 
 namespace ProyectoVeterinaria
@@ -58,6 +59,13 @@ namespace ProyectoVeterinaria
 
             try
             {
+                List<AnimalDTO> animales = animalDao.ListarTodos();
+                if (animales.Count == 0)
+                {
+                    Console.WriteLine("\n[Advertencia]: No hay animales registrados para asociar a la línea de venta.");
+                    return;
+                }
+
                 Console.Write("1. ID de Venta (número entero): ");
                 if (!int.TryParse(Console.ReadLine(), out int idVenta) || idVenta <= 0)
                 {
@@ -65,10 +73,23 @@ namespace ProyectoVeterinaria
                     return;
                 }
 
-                Console.Write("2. ID del Animal (número entero): ");
+                Console.WriteLine("\nAnimales disponibles:");
+                foreach (var a in animales)
+                {
+                    string cat = string.IsNullOrWhiteSpace(a.NombreCategoria) ? $"ID {a.IdEspecie}" : a.NombreCategoria;
+                    Console.WriteLine($"- ID: {a.IdAnimal} | {a.Nombre} ({cat})");
+                }
+
+                Console.Write("\n2. ID del Animal (número entero): ");
                 if (!int.TryParse(Console.ReadLine(), out int idAnimal) || idAnimal <= 0)
                 {
                     Console.WriteLine("\n[Error]: ID de animal inválido.");
+                    return;
+                }
+
+                if (!animales.Any(x => x.IdAnimal == idAnimal))
+                {
+                    Console.WriteLine($"\n[Error]: No existe un animal registrado con ID #{idAnimal}.");
                     return;
                 }
 
@@ -116,6 +137,8 @@ namespace ProyectoVeterinaria
             try
             {
                 List<LineaVentaDTO> lineas = lineaVentaDao.ListarPorVenta(idVenta);
+                Dictionary<int, AnimalDTO> mapaAnimales = animalDao.ListarTodos()
+                    .ToDictionary(a => a.IdAnimal);
 
                 Console.Clear();
                 Console.WriteLine("======================================================================");
@@ -131,7 +154,7 @@ namespace ProyectoVeterinaria
                     return;
                 }
 
-                Console.WriteLine($" {"DETALLE",-10} | {"ID ANIMAL",-10} | {"CANTIDAD",-10} | {"TOTAL LÍNEA",15}");
+                Console.WriteLine($" {"DETALLE",-9} | {"ANIMAL",-20} | {"CANT",-6} | {"TOTAL LÍNEA",15}");
                 Console.WriteLine("----------------------------------------------------------------------");
 
                 decimal totalFactura = 0m;
@@ -142,7 +165,14 @@ namespace ProyectoVeterinaria
                     totalFactura += l.TotalLinea;
                     totalUnidades += l.Cantidad;
 
-                    Console.WriteLine($" #{l.IdDetalle,-9} | {l.IdAnimal,-10} | {l.Cantidad,-10} | {l.TotalLinea,15:N2}");
+                    string animalTexto = mapaAnimales.TryGetValue(l.IdAnimal, out AnimalDTO? a)
+                        ? $"#{l.IdAnimal} {a.Nombre}"
+                        : $"#{l.IdAnimal}";
+
+                    if (animalTexto.Length > 20)
+                        animalTexto = animalTexto[..20];
+
+                    Console.WriteLine($" #{l.IdDetalle,-8} | {animalTexto,-20} | {l.Cantidad,-6} | {l.TotalLinea,15:N2}");
                 }
 
                 Console.WriteLine("----------------------------------------------------------------------");

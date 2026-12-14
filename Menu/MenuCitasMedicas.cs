@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.Data.SqlClient;
 using ProyectoVeterinaria.DTOs;
 
 namespace ProyectoVeterinaria
@@ -62,7 +61,7 @@ namespace ProyectoVeterinaria
 
             try
             {
-                List<VeterinarioDTO> doctores = veterinarioDao.ObtenerTodos();
+                List<VeterinarioDTO> doctores = citasDao.ObtenerVeterinarios();
                 if (doctores.Count == 0)
                 {
                     Console.WriteLine("\n[Advertencia]: No hay veterinarios registrados en la base de datos.");
@@ -84,6 +83,74 @@ namespace ProyectoVeterinaria
                     return;
                 }
 
+                List<AnimalDTO> animales = animalDao.ListarTodos();
+                int? idAnimal = null;
+                if (animales.Count > 0)
+                {
+                    Console.WriteLine("\nAnimales registrados (con categoría y propietario):");
+                    foreach (var a in animales)
+                    {
+                        string cat = string.IsNullOrWhiteSpace(a.NombreCategoria) ? $"ID {a.IdEspecie}" : a.NombreCategoria;
+                        string dueno = string.IsNullOrWhiteSpace(a.NombreCliente) ? "Sin propietario" : a.NombreCliente;
+                        Console.WriteLine($"- Animal #{a.IdAnimal}: {a.Nombre} ({cat}) | Dueño: {dueno}");
+                    }
+
+                    Console.Write("\nIngrese el ID del Animal para la cita (0 o vacío si no aplica): ");
+                    string animalTexto = Console.ReadLine()?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(animalTexto))
+                    {
+                        if (!int.TryParse(animalTexto, out int animalId) || animalId < 0)
+                        {
+                            Console.WriteLine("\n[Error]: ID de animal inválido.");
+                            return;
+                        }
+                        if (animalId > 0)
+                        {
+                            if (!animales.Any(x => x.IdAnimal == animalId))
+                            {
+                                Console.WriteLine($"\n[Error]: No existe un animal registrado con ID #{animalId}.");
+                                return;
+                            }
+                            idAnimal = animalId;
+                        }
+                    }
+                }
+                else
+                {
+                    Console.WriteLine("\n[Aviso]: No hay animales registrados todavía. La cita quedará sin animal asignado.");
+                }
+
+                List<DiagnosticoDTO> diagnosticos = diagnosticosDao.ListarDiagnosticos();
+                int? idTratamiento = null;
+                if (diagnosticos.Count > 0)
+                {
+                    Console.WriteLine("\nDiagnósticos / Tratamientos registrados (opcional):");
+                    foreach (var d in diagnosticos)
+                    {
+                        Console.WriteLine($"- Tratamiento #{d.IdTratamiento} | Animal #{d.IdAnimal} | {d.NombreTratamiento} ({d.NombreMedicamento})");
+                    }
+
+                    Console.Write("\nID de Tratamiento a asociar (0 o vacío si no aplica): ");
+                    string tratTexto = Console.ReadLine()?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(tratTexto))
+                    {
+                        if (!int.TryParse(tratTexto, out int tratId) || tratId < 0)
+                        {
+                            Console.WriteLine("\n[Error]: ID de tratamiento inválido.");
+                            return;
+                        }
+                        if (tratId > 0)
+                        {
+                            if (!diagnosticos.Any(x => x.IdTratamiento == tratId))
+                            {
+                                Console.WriteLine($"\n[Error]: No existe un diagnóstico/tratamiento con ID #{tratId}.");
+                                return;
+                            }
+                            idTratamiento = tratId;
+                        }
+                    }
+                }
+
                 Console.Write("Ingrese el Motivo de Consulta: ");
                 string motivo = Console.ReadLine()?.Trim() ?? string.Empty;
 
@@ -99,19 +166,18 @@ namespace ProyectoVeterinaria
                     ? DateTime.Now.TimeOfDay
                     : TimeSpan.Parse(horaTexto);
 
-                using SqlConnection conexion = new SqlConnection(CadenaConexion);
-                const string query = @"
-                    INSERT INTO CitasMedicas (IdCodigoVeterinario, fecha, hora, motivoConsulta, estadoCita)
-                    VALUES (@IdCodigoVeterinario, @Fecha, @Hora, @MotivoConsulta, 1);";
+                var nuevaCita = new CitaMedicaDTO
+                {
+                    IdCodigoVeterinario = codigoVet,
+                    IdAnimal = idAnimal,
+                    IdTratamiento = idTratamiento,
+                    Fecha = fechaCita,
+                    Hora = horaCita,
+                    MotivoConsulta = motivo,
+                    EstadoCita = true
+                };
 
-                using SqlCommand comando = new SqlCommand(query, conexion);
-                comando.Parameters.AddWithValue("@IdCodigoVeterinario", codigoVet);
-                comando.Parameters.AddWithValue("@Fecha", fechaCita);
-                comando.Parameters.AddWithValue("@Hora", horaCita);
-                comando.Parameters.AddWithValue("@MotivoConsulta", motivo);
-
-                conexion.Open();
-                comando.ExecuteNonQuery();
+                citasDao.ProgramarCita(nuevaCita);
                 Console.WriteLine("\n¡Cita médica programada y guardada en la Base de Datos con éxito!");
             }
             catch (Exception ex)
@@ -127,38 +193,33 @@ namespace ProyectoVeterinaria
 
             try
             {
-                using SqlConnection conexion = new SqlConnection(CadenaConexion);
-                conexion.Open();
-
-                const string selectSql = @"
-                    SELECT IdCita, IdCodigoVeterinario, fecha, hora, motivoConsulta, estadoCita
-                    FROM CitasMedicas
-                    ORDER BY IdCita DESC;";
-
-                using (SqlCommand cmdList = new SqlCommand(selectSql, conexion))
-                using (SqlDataReader reader = cmdList.ExecuteReader())
+                List<CitaMedicaDTO> citas = citasDao.ListarCitas();
+                if (citas.Count == 0)
                 {
-                    if (!reader.HasRows)
-                    {
-                        Console.WriteLine("\nNo hay citas registradas.");
-                        return;
-                    }
+                    Console.WriteLine("\nNo hay citas registradas.");
+                    return;
+                }
 
-                    while (reader.Read())
-                    {
-                        bool activa = reader["estadoCita"] != DBNull.Value && Convert.ToBoolean(reader["estadoCita"]);
-                        string estadoTexto = activa ? "Pendiente / Activa" : "Atendida / Cancelada";
-                        Console.WriteLine(
-                            $"ID: {reader["IdCita"]} | Vet: {reader["IdCodigoVeterinario"]} | " +
-                            $"Fecha: {Convert.ToDateTime(reader["fecha"]):yyyy-MM-dd} | " +
-                            $"Estado: {estadoTexto} | Motivo: {reader["motivoConsulta"]}");
-                    }
+                foreach (var c in citas.OrderByDescending(x => x.IdCita))
+                {
+                    string estadoTexto = c.EstadoCita ? "Pendiente / Activa" : "Atendida / Cancelada";
+                    string animalInfo = c.IdAnimal.HasValue ? $" | Animal: #{c.IdAnimal.Value} {c.NombreAnimal} (Dueño: {c.NombreCliente})" : string.Empty;
+                    string tratInfo = c.IdTratamiento.HasValue ? $" | Trat: #{c.IdTratamiento.Value}" : string.Empty;
+                    Console.WriteLine(
+                        $"ID: {c.IdCita} | Vet: {c.IdCodigoVeterinario} ({c.NombreVeterinario}){animalInfo}{tratInfo} | " +
+                        $"Fecha: {c.Fecha:yyyy-MM-dd} | Estado: {estadoTexto} | Motivo: {c.MotivoConsulta}");
                 }
 
                 Console.Write("\nIngrese el ID de la cita a actualizar: ");
                 if (!int.TryParse(Console.ReadLine(), out int idCita) || idCita <= 0)
                 {
                     Console.WriteLine("\n[Error]: ID de cita inválido.");
+                    return;
+                }
+
+                if (!citas.Any(x => x.IdCita == idCita))
+                {
+                    Console.WriteLine("\n[Aviso]: No se encontró la cita indicada.");
                     return;
                 }
 
@@ -172,21 +233,12 @@ namespace ProyectoVeterinaria
                     return;
                 }
 
-                const string updateSql = @"
-                    UPDATE CitasMedicas
-                    SET motivoConsulta = CASE WHEN @Motivo = '' THEN motivoConsulta ELSE @Motivo END,
-                        estadoCita = @Estado
-                    WHERE IdCita = @IdCita;";
+                bool okEstado = citasDao.ActualizarEstadoCita(idCita, estadoInt == 1);
+                bool okMotivo = string.IsNullOrWhiteSpace(nuevoMotivo) || citasDao.ActualizarMotivoCita(idCita, nuevoMotivo);
 
-                using SqlCommand cmdUpd = new SqlCommand(updateSql, conexion);
-                cmdUpd.Parameters.AddWithValue("@IdCita", idCita);
-                cmdUpd.Parameters.AddWithValue("@Motivo", nuevoMotivo);
-                cmdUpd.Parameters.AddWithValue("@Estado", estadoInt == 1);
-
-                int filas = cmdUpd.ExecuteNonQuery();
-                Console.WriteLine(filas > 0
+                Console.WriteLine(okEstado && okMotivo
                     ? "\n¡Cita actualizada correctamente!"
-                    : "\n[Aviso]: No se encontró la cita indicada.");
+                    : "\n[Aviso]: No se pudo actualizar la cita indicada.");
             }
             catch (Exception ex)
             {
@@ -210,28 +262,26 @@ namespace ProyectoVeterinaria
 
             try
             {
-                using SqlConnection conexion = new SqlConnection(CadenaConexion);
-                conexion.Open();
-
                 if (subOp == 1)
                 {
-                    const string sql = @"
-                        SELECT IdCita, IdCodigoVeterinario, fecha, hora, motivoConsulta
-                        FROM CitasMedicas
-                        WHERE estadoCita = 1
-                        ORDER BY fecha, hora;";
-
-                    using SqlCommand cmd = new SqlCommand(sql, conexion);
-                    using SqlDataReader r = cmd.ExecuteReader();
+                    List<CitaMedicaDTO> activas = citasDao.ListarCitas(soloActivas: true);
                     Console.WriteLine("\n--- CITAS ACTIVAS ---");
-                    while (r.Read())
+                    if (activas.Count == 0)
                     {
-                        Console.WriteLine($"Cita #{r["IdCita"]} | Vet: {r["IdCodigoVeterinario"]} | {Convert.ToDateTime(r["fecha"]):yyyy-MM-dd} {r["hora"]} | {r["motivoConsulta"]}");
+                        Console.WriteLine("No hay citas activas.");
+                        return;
+                    }
+
+                    foreach (var c in activas)
+                    {
+                        string animalInfo = c.IdAnimal.HasValue ? $" | Animal: #{c.IdAnimal.Value} {c.NombreAnimal} (Dueño: {c.NombreCliente})" : string.Empty;
+                        string tratInfo = c.IdTratamiento.HasValue ? $" | Trat: #{c.IdTratamiento.Value}" : string.Empty;
+                        Console.WriteLine($"Cita #{c.IdCita} | Vet: {c.IdCodigoVeterinario} ({c.NombreVeterinario}){animalInfo}{tratInfo} | {c.Fecha:yyyy-MM-dd} {c.Hora} | {c.MotivoConsulta}");
                     }
                 }
                 else if (subOp == 2)
                 {
-                    List<VeterinarioDTO> doctores = veterinarioDao.ObtenerTodos();
+                    List<VeterinarioDTO> doctores = citasDao.ObtenerVeterinarios();
                     Console.WriteLine("\n--- VETERINARIOS REGISTRADOS ---");
                     foreach (var v in doctores)
                     {
@@ -241,25 +291,24 @@ namespace ProyectoVeterinaria
                     Console.Write("\nIngrese el código del veterinario a consultar: ");
                     string codigo = Console.ReadLine()?.Trim() ?? string.Empty;
 
-                    const string sql = @"
-                        SELECT IdCita, fecha, hora, motivoConsulta, estadoCita
-                        FROM CitasMedicas
-                        WHERE IdCodigoVeterinario = @Codigo
-                        ORDER BY fecha DESC, hora DESC;";
-
-                    using SqlCommand cmd = new SqlCommand(sql, conexion);
-                    cmd.Parameters.AddWithValue("@Codigo", codigo);
-                    using SqlDataReader r = cmd.ExecuteReader();
+                    List<CitaMedicaDTO> citasVet = citasDao.ListarCitas(codigoVeterinario: codigo)
+                        .OrderByDescending(x => x.Fecha)
+                        .ThenByDescending(x => x.Hora)
+                        .ToList();
 
                     Console.WriteLine($"\n--- CITAS DEL VETERINARIO {codigo} ---");
-                    bool tiene = false;
-                    while (r.Read())
+                    if (citasVet.Count == 0)
                     {
-                        tiene = true;
-                        bool activa = r["estadoCita"] != DBNull.Value && Convert.ToBoolean(r["estadoCita"]);
-                        Console.WriteLine($"Cita #{r["IdCita"]} | {Convert.ToDateTime(r["fecha"]):yyyy-MM-dd} {r["hora"]} | {(activa ? "Activa" : "Cerrada")} | {r["motivoConsulta"]}");
+                        Console.WriteLine("No hay citas para este veterinario.");
+                        return;
                     }
-                    if (!tiene) Console.WriteLine("No hay citas para este veterinario.");
+
+                    foreach (var c in citasVet)
+                    {
+                        string animalInfo = c.IdAnimal.HasValue ? $" | Animal: #{c.IdAnimal.Value} {c.NombreAnimal} (Dueño: {c.NombreCliente})" : string.Empty;
+                        string tratInfo = c.IdTratamiento.HasValue ? $" | Trat: #{c.IdTratamiento.Value}" : string.Empty;
+                        Console.WriteLine($"Cita #{c.IdCita} | {c.Fecha:yyyy-MM-dd} {c.Hora} | {(c.EstadoCita ? "Activa" : "Cerrada")}{animalInfo}{tratInfo} | {c.MotivoConsulta}");
+                    }
                 }
                 else
                 {

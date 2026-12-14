@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using ProyectoVeterinaria.DTOs;
 
 namespace ProyectoVeterinaria
 {
@@ -55,10 +57,31 @@ namespace ProyectoVeterinaria
 
             try
             {
-                Console.Write("ID del Animal: ");
+                List<AnimalDTO> animales = animalDao.ListarTodos();
+                if (animales.Count == 0)
+                {
+                    Console.WriteLine("\n[Advertencia]: No hay animales registrados. Registre un animal primero en 'Categorías y Animales'.");
+                    return;
+                }
+
+                Console.WriteLine("\nAnimales registrados:");
+                foreach (var a in animales)
+                {
+                    string cat = string.IsNullOrWhiteSpace(a.NombreCategoria) ? $"ID {a.IdEspecie}" : a.NombreCategoria;
+                    Console.WriteLine($"- ID: {a.IdAnimal} | {a.Nombre} | Categoría: {cat} | Raza: {a.Raza}");
+                }
+
+                Console.Write("\nID del Animal: ");
                 if (!int.TryParse(Console.ReadLine(), out int idAnimal) || idAnimal <= 0)
                 {
                     Console.WriteLine("\n[Error]: ID de animal inválido.");
+                    return;
+                }
+
+                AnimalDTO? animalSeleccionado = animales.FirstOrDefault(x => x.IdAnimal == idAnimal);
+                if (animalSeleccionado == null)
+                {
+                    Console.WriteLine($"\n[Error]: No existe un animal registrado con ID #{idAnimal}.");
                     return;
                 }
 
@@ -108,7 +131,7 @@ namespace ProyectoVeterinaria
                 };
 
                 diagnosticosDao.RegistrarDiagnostico(diag);
-                Console.WriteLine("\n¡Diagnóstico registrado con éxito!");
+                Console.WriteLine($"\n¡Diagnóstico registrado con éxito para {animalSeleccionado.Nombre} (#{animalSeleccionado.IdAnimal})!");
             }
             catch (Exception ex)
             {
@@ -132,13 +155,20 @@ namespace ProyectoVeterinaria
                     return;
                 }
 
+                Dictionary<int, AnimalDTO> mapaAnimales = animalDao.ListarTodos()
+                    .ToDictionary(a => a.IdAnimal);
+
                 foreach (var d in lista)
                 {
+                    string infoAnimal = mapaAnimales.TryGetValue(d.IdAnimal, out AnimalDTO? a)
+                        ? $"#{d.IdAnimal} - {a.Nombre} ({(string.IsNullOrWhiteSpace(a.NombreCategoria) ? $"Esp {a.IdEspecie}" : a.NombreCategoria)})"
+                        : $"#{d.IdAnimal} (No encontrado)";
+
                     Console.WriteLine("----------------------------------------------------------------------");
-                    Console.WriteLine($" ID Trat. : #{d.IdTratamiento,-5} | ID Animal : #{d.IdAnimal,-5} | Duración : {d.DuracionTratamiento} día(s)");
+                    Console.WriteLine($" ID Trat. : #{d.IdTratamiento,-5} | Animal    : {infoAnimal}");
+                    Console.WriteLine($" Duración : {d.DuracionTratamiento,-5} día(s) | Precio    : {d.PrecioTratamiento:N2}");
                     Console.WriteLine($" Tratam.  : {d.NombreTratamiento,-24} | Medicam.  : {d.NombreMedicamento}");
                     Console.WriteLine($" Especial : {d.TratamientoEspecial,-24} | Control   : {d.ControlPeriodico}");
-                    Console.WriteLine($" Precio   : {d.PrecioTratamiento:N2}");
                     Console.WriteLine($" Descrip. : {d.DescripTratamiento}");
                     Console.WriteLine($" Observ.  : {d.Observaciones}");
                 }

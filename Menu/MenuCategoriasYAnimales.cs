@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using ProyectoVeterinaria.DTOs;
 
 namespace ProyectoVeterinaria
@@ -127,11 +128,34 @@ namespace ProyectoVeterinaria
                         Console.WriteLine($"- ID: {c.IdEspecie} | {c.NombreCategoria}");
                     }
                 }
+                else
+                {
+                    Console.WriteLine("\n[Aviso]: No hay categorías registradas todavía. Puedes ingresar 0 o registrar una categoría primero.");
+                }
+
+                List<ClientePropietarioDTO> clientes = clienteDao.ObtenerTodos();
+                if (clientes.Count > 0)
+                {
+                    Console.WriteLine("\nClientes propietarios disponibles:");
+                    foreach (var cl in clientes)
+                    {
+                        Console.WriteLine($"- ID: {cl.IdCliente} | {cl.Nombre} (Identif: {cl.Identificacion})");
+                    }
+                }
+                else
+                {
+                    Console.WriteLine("\n[Aviso]: No hay clientes propietarios registrados. Puedes ingresar 0 o registrar un cliente primero.");
+                }
 
                 var animal = new AnimalDTO();
 
                 Console.Write("\nNombre del animal: ");
                 animal.Nombre = Console.ReadLine()?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(animal.Nombre))
+                {
+                    Console.WriteLine("\n[Error]: El nombre del animal es obligatorio.");
+                    return;
+                }
 
                 Console.Write("ID Especie (0 si no aplica): ");
                 if (!int.TryParse(Console.ReadLine(), out int idEsp) || idEsp < 0)
@@ -139,7 +163,27 @@ namespace ProyectoVeterinaria
                     Console.WriteLine("\n[Error]: ID de especie inválido.");
                     return;
                 }
+
+                if (idEsp > 0 && !categorias.Any(c => c.IdEspecie == idEsp))
+                {
+                    Console.WriteLine($"\n[Error]: No existe una categoría con ID #{idEsp}.");
+                    return;
+                }
                 animal.IdEspecie = idEsp;
+
+                Console.Write("ID Cliente Propietario (0 si no aplica): ");
+                if (!int.TryParse(Console.ReadLine(), out int idCliente) || idCliente < 0)
+                {
+                    Console.WriteLine("\n[Error]: ID de cliente inválido.");
+                    return;
+                }
+
+                if (idCliente > 0 && !clientes.Any(cl => cl.IdCliente == idCliente))
+                {
+                    Console.WriteLine($"\n[Error]: No existe un cliente propietario con ID #{idCliente}.");
+                    return;
+                }
+                animal.IdCliente = idCliente;
 
                 Console.Write("Sexo (ej. Macho / Hembra): ");
                 animal.Sexo = Console.ReadLine()?.Trim() ?? string.Empty;
@@ -168,16 +212,28 @@ namespace ProyectoVeterinaria
 
                 Console.Write("Fecha de nacimiento (yyyy-MM-dd, vacío = hoy): ");
                 string fnTexto = Console.ReadLine()?.Trim() ?? string.Empty;
-                animal.FechaNacimiento = string.IsNullOrWhiteSpace(fnTexto)
-                    ? DateTime.Today
-                    : DateTime.Parse(fnTexto).Date;
+                if (string.IsNullOrWhiteSpace(fnTexto))
+                {
+                    animal.FechaNacimiento = DateTime.Today;
+                }
+                else if (DateTime.TryParse(fnTexto, out DateTime fnParsed))
+                {
+                    animal.FechaNacimiento = fnParsed.Date;
+                }
+                else
+                {
+                    Console.WriteLine("\n[Error]: Fecha de nacimiento inválida.");
+                    return;
+                }
 
                 Console.Write("Estado de salud sano/estable? (s/n): ");
                 string saludTexto = (Console.ReadLine()?.Trim() ?? "s").ToLowerInvariant();
                 animal.EstadoSalud = saludTexto == "s" || saludTexto == "si" || saludTexto == "sí";
 
                 int nuevoId = animalDao.Insertar(animal);
-                Console.WriteLine($"\n¡Animal registrado con éxito! ID asignado: #{nuevoId}");
+                string nombreCat = categorias.FirstOrDefault(c => c.IdEspecie == idEsp)?.NombreCategoria ?? "Sin categoría";
+                string nombreDueno = clientes.FirstOrDefault(cl => cl.IdCliente == idCliente)?.Nombre ?? "Sin propietario";
+                Console.WriteLine($"\n¡Animal registrado con éxito! ID: #{nuevoId} | {animal.Nombre} | Esp: {nombreCat} | Dueño: {nombreDueno}");
             }
             catch (Exception ex)
             {
@@ -201,11 +257,16 @@ namespace ProyectoVeterinaria
 
                 foreach (var a in lista)
                 {
-                    string cat = string.IsNullOrWhiteSpace(a.NombreCategoria) ? $"ID {a.IdEspecie}" : a.NombreCategoria;
+                    string cat = string.IsNullOrWhiteSpace(a.NombreCategoria)
+                        ? (a.IdEspecie > 0 ? $"ID {a.IdEspecie}" : "Sin categoría")
+                        : a.NombreCategoria;
+                    string dueno = string.IsNullOrWhiteSpace(a.NombreCliente)
+                        ? (a.IdCliente > 0 ? $"ID {a.IdCliente}" : "Sin dueño")
+                        : a.NombreCliente;
                     string salud = a.EstadoSalud ? "Estable/Sano" : "En tratamiento/Observación";
                     Console.WriteLine(
-                        $"#{a.IdAnimal,-4} | {a.Nombre,-15} | Esp: {cat,-12} | " +
-                        $"Raza: {a.Raza,-14} | Peso: {a.Peso:0.0} kg | {salud}");
+                        $"#{a.IdAnimal,-4} | {a.Nombre,-14} | Esp: {cat,-10} | " +
+                        $"Dueño: {dueno,-16} | Raza: {a.Raza,-12} | {salud}");
                 }
             }
             catch (Exception ex)
@@ -221,7 +282,19 @@ namespace ProyectoVeterinaria
 
             try
             {
-                Console.Write("Ingrese el ID del animal: ");
+                List<AnimalDTO> animales = animalDao.ListarTodos();
+                if (animales.Count > 0)
+                {
+                    Console.WriteLine("\nAnimales registrados:");
+                    foreach (var item in animales)
+                    {
+                        string cat = string.IsNullOrWhiteSpace(item.NombreCategoria) ? $"ID {item.IdEspecie}" : item.NombreCategoria;
+                        string dueno = string.IsNullOrWhiteSpace(item.NombreCliente) ? "Sin dueño" : item.NombreCliente;
+                        Console.WriteLine($"- #{item.IdAnimal} | {item.Nombre} ({cat}) | Dueño: {dueno} | Actual: {(item.EstadoSalud ? "Sano/Estable" : "En tratamiento")}");
+                    }
+                }
+
+                Console.Write("\nIngrese el ID del animal: ");
                 if (!int.TryParse(Console.ReadLine(), out int idAnimal))
                 {
                     Console.WriteLine("\n[Error]: ID inválido.");
