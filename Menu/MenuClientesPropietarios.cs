@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using ProyectoVeterinaria.DTOs;
+using ProyectoVeterinaria.Modelos;
 
 namespace ProyectoVeterinaria
 {
@@ -65,30 +66,26 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- REGISTRAR CLIENTE PROPIETARIO ---");
+            Console.WriteLine("(Escriba CANCELAR en cualquier momento para abortar el registro)\n");
 
             try
             {
-                var cliente = new ClientePropietarioDTO();
-
-                Console.Write("Identificación: ");
-                cliente.Identificacion = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Nombre completo: ");
-                cliente.Nombre = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Teléfono: ");
-                cliente.Telefono = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Correo: ");
-                cliente.Correo = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Dirección: ");
-                cliente.Direccion = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                cliente.FechaRegistro = DateTime.Now;
+                var cliente = new ClientePropietarioDTO
+                {
+                    Identificacion = LeerTextoObligatorio("Identificación: "),
+                    Nombre = LeerTextoObligatorio("Nombre completo: "),
+                    Telefono = LeerTextoObligatorio("Teléfono: "),
+                    Correo = LeerTextoObligatorio("Correo: "),
+                    Direccion = LeerTextoObligatorio("Dirección: "),
+                    FechaRegistro = DateTime.Now
+                };
 
                 int id = clienteDao.Insertar(cliente);
                 Console.WriteLine($"\n¡Cliente registrado con éxito! ID asignado: #{id}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -127,17 +124,13 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- BUSCAR CLIENTE POR IDENTIFICACIÓN ---");
-            Console.Write("Ingrese la identificación: ");
-            string ident = Console.ReadLine()?.Trim() ?? string.Empty;
 
             try
             {
+                string ident = LeerTextoObligatorio("Ingrese la identificación: ");
                 ClientePropietarioDTO? c = clienteDao.ObtenerPorIdentificacion(ident);
                 if (c == null)
-                {
-                    Console.WriteLine("\n[Aviso]: Cliente no encontrado.");
-                    return;
-                }
+                    throw new ClienteNoEncontradoException($"No se encontró ningún cliente con identificación '{ident}'.");
 
                 Console.WriteLine($"\nID Cliente : #{c.IdCliente}");
                 Console.WriteLine($"Identif.   : {c.Identificacion}");
@@ -146,6 +139,14 @@ namespace ProyectoVeterinaria
                 Console.WriteLine($"Correo     : {c.Correo}");
                 Console.WriteLine($"Dirección  : {c.Direccion}");
                 Console.WriteLine($"Registro   : {c.FechaRegistro:yyyy-MM-dd HH:mm}");
+            }
+            catch (ClienteNoEncontradoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -157,36 +158,40 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- ACTUALIZAR CLIENTE ---");
-            Console.Write("Ingrese la identificación del cliente a actualizar: ");
-            string ident = Console.ReadLine()?.Trim() ?? string.Empty;
 
             try
             {
+                string ident = LeerTextoObligatorio("Ingrese la identificación del cliente a actualizar: ");
                 ClientePropietarioDTO? c = clienteDao.ObtenerPorIdentificacion(ident);
                 if (c == null)
-                {
-                    Console.WriteLine("\n[Aviso]: Cliente no encontrado.");
-                    return;
-                }
+                    throw new ClienteNoEncontradoException($"No se encontró ningún cliente con identificación '{ident}'.");
 
-                Console.Write($"Nombre ({c.Nombre}): ");
+                Console.Write($"Nombre ({c.Nombre}) [Enter = mantener]: ");
                 string nombre = Console.ReadLine()?.Trim() ?? string.Empty;
                 if (!string.IsNullOrWhiteSpace(nombre)) c.Nombre = nombre;
 
-                Console.Write($"Teléfono ({c.Telefono}): ");
+                Console.Write($"Teléfono ({c.Telefono}) [Enter = mantener]: ");
                 string tel = Console.ReadLine()?.Trim() ?? string.Empty;
                 if (!string.IsNullOrWhiteSpace(tel)) c.Telefono = tel;
 
-                Console.Write($"Correo ({c.Correo}): ");
+                Console.Write($"Correo ({c.Correo}) [Enter = mantener]: ");
                 string correo = Console.ReadLine()?.Trim() ?? string.Empty;
                 if (!string.IsNullOrWhiteSpace(correo)) c.Correo = correo;
 
-                Console.Write($"Dirección ({c.Direccion}): ");
+                Console.Write($"Dirección ({c.Direccion}) [Enter = mantener]: ");
                 string dir = Console.ReadLine()?.Trim() ?? string.Empty;
                 if (!string.IsNullOrWhiteSpace(dir)) c.Direccion = dir;
 
                 bool ok = clienteDao.Actualizar(c);
                 Console.WriteLine(ok ? "\n¡Cliente actualizado!" : "\n[Aviso]: No se pudo actualizar.");
+            }
+            catch (ClienteNoEncontradoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -198,13 +203,23 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- ELIMINAR CLIENTE ---");
-            Console.Write("Ingrese la identificación del cliente a eliminar: ");
-            string ident = Console.ReadLine()?.Trim() ?? string.Empty;
 
             try
             {
+                string ident = LeerTextoObligatorio("Ingrese la identificación del cliente a eliminar: ");
                 bool ok = clienteDao.EliminarPorIdentificacion(ident);
-                Console.WriteLine(ok ? "\n¡Cliente eliminado!" : "\n[Aviso]: No se encontró el cliente.");
+                if (!ok)
+                    throw new ClienteNoEncontradoException($"No se encontró ningún cliente con identificación '{ident}'.");
+
+                Console.WriteLine("\n¡Cliente eliminado!");
+            }
+            catch (ClienteNoEncontradoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {

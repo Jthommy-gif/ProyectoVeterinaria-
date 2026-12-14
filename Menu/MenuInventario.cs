@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using ProyectoVeterinaria.DTOs;
+using ProyectoVeterinaria.Modelos;
 
 namespace ProyectoVeterinaria
 {
@@ -61,51 +62,26 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- REGISTRAR INVENTARIO ---");
+            Console.WriteLine("(Escriba CANCELAR en cualquier momento para abortar)\n");
 
             try
             {
-                var item = new InventarioDTO();
-
-                Console.Write("ID Medicamento (entero, 0 para autoasignar): ");
-                if (!int.TryParse(Console.ReadLine(), out int idMed) || idMed < 0)
+                var item = new InventarioDTO
                 {
-                    Console.WriteLine("\n[Error]: ID de medicamento inválido.");
-                    return;
-                }
-                item.IdMedicamento = idMed;
-
-                Console.Write("Nombre del medicamento: ");
-                item.NombreMedicamento = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Laboratorio fabricante (opcional): ");
-                item.LaboratorioFabricante = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Cantidad disponible: ");
-                if (!int.TryParse(Console.ReadLine(), out int cant) || cant < 0)
-                {
-                    Console.WriteLine("\n[Error]: Cantidad inválida.");
-                    return;
-                }
-                item.CantidadDisponible = cant;
-
-                Console.Write("Dosis (entero): ");
-                if (!int.TryParse(Console.ReadLine(), out int dosis) || dosis < 0)
-                {
-                    Console.WriteLine("\n[Error]: Dosis inválida.");
-                    return;
-                }
-                item.Dosis = dosis;
-
-                Console.Write("Fecha de vencimiento (yyyy-MM-dd): ");
-                if (!DateTime.TryParse(Console.ReadLine(), out DateTime fechaVenc))
-                {
-                    Console.WriteLine("\n[Error]: Fecha inválida.");
-                    return;
-                }
-                item.FechaVencimiento = fechaVenc.Date;
+                    IdMedicamento = LeerEntero("ID Medicamento (entero >= 0, 0 para autoasignar): ", minValor: 0),
+                    NombreMedicamento = LeerTextoObligatorio("Nombre del medicamento: "),
+                    LaboratorioFabricante = LeerTextoObligatorio("Laboratorio fabricante (ej. General): "),
+                    CantidadDisponible = LeerEntero("Cantidad disponible: ", minValor: 0),
+                    Dosis = LeerEntero("Dosis (entero): ", minValor: 0),
+                    FechaVencimiento = LeerFecha("Fecha de vencimiento (yyyy-MM-dd): ")
+                };
 
                 int idInv = inventarioDao.RegistrarInventario(item);
                 Console.WriteLine($"\n¡Inventario registrado con éxito! ID Inventario: #{idInv}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -150,24 +126,17 @@ namespace ProyectoVeterinaria
 
             try
             {
-                Console.Write("ID de Inventario: ");
-                if (!int.TryParse(Console.ReadLine(), out int idInv) || idInv <= 0)
-                {
-                    Console.WriteLine("\n[Error]: ID de inventario inválido.");
-                    return;
-                }
-
-                Console.Write("Nueva cantidad disponible: ");
-                if (!int.TryParse(Console.ReadLine(), out int nuevaCantidad) || nuevaCantidad < 0)
-                {
-                    Console.WriteLine("\n[Error]: Cantidad inválida.");
-                    return;
-                }
+                int idInv = LeerEntero("ID de Inventario: ", minValor: 1);
+                int nuevaCantidad = LeerEntero("Nueva cantidad disponible: ", minValor: 0);
 
                 bool ok = inventarioDao.ActualizarCantidadDisp(idInv, nuevaCantidad);
                 Console.WriteLine(ok
                     ? "\n¡Cantidad disponible actualizada con éxito!"
                     : "\n[Aviso]: No se encontró el registro de inventario.");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -182,24 +151,17 @@ namespace ProyectoVeterinaria
 
             try
             {
-                Console.Write("ID de Inventario: ");
-                if (!int.TryParse(Console.ReadLine(), out int idInv) || idInv <= 0)
-                {
-                    Console.WriteLine("\n[Error]: ID de inventario inválido.");
-                    return;
-                }
-
-                Console.Write("Cantidad a descontar: ");
-                if (!int.TryParse(Console.ReadLine(), out int cantidad) || cantidad <= 0)
-                {
-                    Console.WriteLine("\n[Error]: Cantidad inválida.");
-                    return;
-                }
+                int idInv = LeerEntero("ID de Inventario: ", minValor: 1);
+                int cantidad = LeerEntero("Cantidad a descontar: ", minValor: 1);
 
                 bool ok = inventarioDao.RegistrarSalidaInventario(idInv, cantidad);
                 Console.WriteLine(ok
                     ? "\n¡Salida de inventario registrada y stock actualizado!"
                     : "\n[Aviso]: No se encontró el registro o no hay suficiente stock disponible.");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {

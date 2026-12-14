@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using ProyectoVeterinaria.DTOs;
+using ProyectoVeterinaria.Modelos;
 
 namespace ProyectoVeterinaria
 {
@@ -63,47 +64,28 @@ namespace ProyectoVeterinaria
             Console.WriteLine("==================================================");
             Console.WriteLine("            REGISTRAR NUEVO VETERINARIO           ");
             Console.WriteLine("==================================================");
+            Console.WriteLine("(Escriba CANCELAR en cualquier momento para abortar)\n");
 
             try
             {
-                var vet = new VeterinarioDTO();
-
-                Console.Write("1. Código del Veterinario (ej. VET-001): ");
-                vet.IdCodigoVeterinario = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("2. Nombre completo: ");
-                vet.Nombre = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("3. Especialidad (ej. Cirugía, Dermatología): ");
-                vet.Especialidad = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("4. Horario (ej. L-V 08:00-17:00): ");
-                vet.Horario = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("5. Años de experiencia (número entero): ");
-                if (!int.TryParse(Console.ReadLine(), out int anhos) || anhos < 0)
+                var vet = new VeterinarioDTO
                 {
-                    Console.WriteLine("\n[Error]: Años de experiencia inválidos.");
-                    return;
-                }
-                vet.AnhosExperiencia = anhos;
-
-                Console.Write("6. Salario: ");
-                if (!decimal.TryParse(Console.ReadLine(), out decimal salario) || salario < 0)
-                {
-                    Console.WriteLine("\n[Error]: Salario inválido.");
-                    return;
-                }
-                vet.Salario = salario;
-
-                Console.Write("7. Teléfono: ");
-                vet.Telefono = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("8. Correo electrónico: ");
-                vet.Correo = Console.ReadLine()?.Trim() ?? string.Empty;
+                    IdCodigoVeterinario = LeerTextoObligatorio("1. Código del Veterinario (ej. VET-001): "),
+                    Nombre = LeerTextoObligatorio("2. Nombre completo: "),
+                    Especialidad = LeerTextoObligatorio("3. Especialidad (ej. Cirugía, Dermatología): "),
+                    Horario = LeerTextoObligatorio("4. Horario (ej. L-V 08:00-17:00): "),
+                    AnhosExperiencia = LeerEntero("5. Años de experiencia (número entero): ", minValor: 0),
+                    Salario = LeerDecimal("6. Salario: ", minValor: 0m),
+                    Telefono = LeerTextoObligatorio("7. Teléfono: "),
+                    Correo = LeerTextoObligatorio("8. Correo electrónico: ")
+                };
 
                 int nuevoId = veterinarioDao.Insertar(vet);
                 Console.WriteLine($"\n¡Veterinario registrado con éxito! ID asignado: #{nuevoId}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -151,13 +133,7 @@ namespace ProyectoVeterinaria
 
             try
             {
-                Console.Write("Ingrese el ID del Veterinario a actualizar: ");
-                if (!int.TryParse(Console.ReadLine(), out int idVet))
-                {
-                    Console.WriteLine("\n[Error]: ID inválido.");
-                    return;
-                }
-
+                int idVet = LeerEntero("Ingrese el ID del Veterinario a actualizar: ", minValor: 1);
                 VeterinarioDTO? existente = veterinarioDao.ObtenerPorId(idVet);
                 if (existente == null)
                 {
@@ -183,13 +159,23 @@ namespace ProyectoVeterinaria
 
                 Console.Write($"Años experiencia ({existente.AnhosExperiencia}): ");
                 string expInput = Console.ReadLine()?.Trim() ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(expInput) && int.TryParse(expInput, out int anhos) && anhos >= 0)
-                    existente.AnhosExperiencia = anhos;
+                if (!string.IsNullOrWhiteSpace(expInput))
+                {
+                    if (int.TryParse(expInput, out int anhos) && anhos >= 0)
+                        existente.AnhosExperiencia = anhos;
+                    else
+                        Console.WriteLine("[Aviso]: Años de experiencia inválidos; se mantuvo el valor anterior.");
+                }
 
                 Console.Write($"Salario ({existente.Salario:N2}): ");
-                string salInput = Console.ReadLine()?.Trim() ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(salInput) && decimal.TryParse(salInput, out decimal salario) && salario >= 0)
-                    existente.Salario = salario;
+                string salInput = (Console.ReadLine()?.Trim() ?? string.Empty).Replace(',', '.');
+                if (!string.IsNullOrWhiteSpace(salInput))
+                {
+                    if (decimal.TryParse(salInput, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out decimal salario) && salario >= 0)
+                        existente.Salario = salario;
+                    else
+                        Console.WriteLine("[Aviso]: Salario inválido; se mantuvo el valor anterior.");
+                }
 
                 Console.Write($"Teléfono ({existente.Telefono}): ");
                 string tel = Console.ReadLine()?.Trim() ?? string.Empty;
@@ -204,6 +190,10 @@ namespace ProyectoVeterinaria
                     ? "\n¡Veterinario actualizado con éxito!"
                     : "\n[Aviso]: No se pudo actualizar el registro.");
             }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
+            }
             catch (Exception ex)
             {
                 Console.WriteLine($"\n[Error al actualizar]: {ex.Message}");
@@ -214,19 +204,18 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- ELIMINAR VETERINARIO ---");
-            Console.Write("Ingrese el ID del Veterinario a eliminar: ");
-            if (!int.TryParse(Console.ReadLine(), out int idVet))
-            {
-                Console.WriteLine("\n[Error]: ID inválido.");
-                return;
-            }
 
             try
             {
+                int idVet = LeerEntero("Ingrese el ID del Veterinario a eliminar: ", minValor: 1);
                 bool eliminado = veterinarioDao.Eliminar(idVet);
                 Console.WriteLine(eliminado
                     ? "\n¡Veterinario eliminado con éxito!"
                     : "\n[Aviso]: No se encontró el veterinario o no pudo eliminarse.");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {

@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Data.SqlClient;
 using ProyectoVeterinaria.DTOs;
+using ProyectoVeterinaria.Modelos;
 
 namespace ProyectoVeterinaria
 {
@@ -58,32 +60,44 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- PROGRAMAR NUEVA CITA MÉDICA ---");
+            Console.WriteLine("(Escriba CANCELAR en cualquier momento para abortar)\n");
 
             try
             {
                 List<VeterinarioDTO> doctores = citasDao.ObtenerVeterinarios();
                 if (doctores.Count == 0)
                 {
-                    Console.WriteLine("\n[Advertencia]: No hay veterinarios registrados en la base de datos.");
+                    Console.WriteLine("[Advertencia]: No hay veterinarios registrados en la base de datos. Registre uno primero en 'Veterinarios'.");
                     return;
                 }
 
-                Console.WriteLine("\nVeterinarios disponibles:");
+                Console.WriteLine("Veterinarios disponibles:");
                 foreach (var v in doctores)
                 {
                     Console.WriteLine($"- Código: {v.IdCodigoVeterinario} | Dr(a). {v.Nombre} ({v.Especialidad})");
                 }
 
-                Console.Write("\nIngrese el Código del Veterinario: ");
-                string codigoVet = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                if (!doctores.Any(d => d.IdCodigoVeterinario.Equals(codigoVet, StringComparison.OrdinalIgnoreCase)))
+                string codigoVet;
+                while (true)
                 {
-                    Console.WriteLine("\n[Error]: El código de veterinario no existe.");
-                    return;
+                    codigoVet = LeerTextoObligatorio("\nIngrese el Código del Veterinario: ");
+                    if (doctores.Any(d => d.IdCodigoVeterinario.Equals(codigoVet, StringComparison.OrdinalIgnoreCase)))
+                        break;
+
+                    Console.WriteLine("[Aviso]: El código de veterinario no existe. Intente de nuevo.");
                 }
 
                 List<AnimalDTO> animales = animalDao.ListarTodos();
+                if (animales.Count == 0)
+                {
+                    bool crearAhora = LeerConfirmacionSN("\n[Aviso]: No hay animales registrados todavía. ¿Desea registrar uno ahora? [s/n]: ");
+                    if (crearAhora)
+                    {
+                        RegistrarAnimalConsola();
+                        animales = animalDao.ListarTodos();
+                    }
+                }
+
                 int? idAnimal = null;
                 if (animales.Count > 0)
                 {
@@ -95,76 +109,60 @@ namespace ProyectoVeterinaria
                         Console.WriteLine($"- Animal #{a.IdAnimal}: {a.Nombre} ({cat}) | Dueño: {dueno}");
                     }
 
-                    Console.Write("\nIngrese el ID del Animal para la cita (0 o vacío si no aplica): ");
-                    string animalTexto = Console.ReadLine()?.Trim() ?? string.Empty;
-                    if (!string.IsNullOrWhiteSpace(animalTexto))
+                    while (true)
                     {
-                        if (!int.TryParse(animalTexto, out int animalId) || animalId < 0)
+                        int? animalId = LeerEnteroOpcional("\nIngrese el ID del Animal para la cita (0 o Enter = sin animal): ", minValor: 0);
+                        if (!animalId.HasValue)
                         {
-                            Console.WriteLine("\n[Error]: ID de animal inválido.");
-                            return;
+                            idAnimal = null;
+                            break;
                         }
-                        if (animalId > 0)
+                        if (animales.Any(x => x.IdAnimal == animalId.Value))
                         {
-                            if (!animales.Any(x => x.IdAnimal == animalId))
-                            {
-                                Console.WriteLine($"\n[Error]: No existe un animal registrado con ID #{animalId}.");
-                                return;
-                            }
-                            idAnimal = animalId;
+                            idAnimal = animalId.Value;
+                            break;
                         }
+                        Console.WriteLine($"[Aviso]: No existe un animal registrado con ID #{animalId.Value}. Intente de nuevo o ingrese 0.");
                     }
-                }
-                else
-                {
-                    Console.WriteLine("\n[Aviso]: No hay animales registrados todavía. La cita quedará sin animal asignado.");
                 }
 
                 List<DiagnosticoDTO> diagnosticos = diagnosticosDao.ListarDiagnosticos();
                 int? idTratamiento = null;
                 if (diagnosticos.Count > 0)
                 {
-                    Console.WriteLine("\nDiagnósticos / Tratamientos registrados (opcional):");
-                    foreach (var d in diagnosticos)
-                    {
-                        Console.WriteLine($"- Tratamiento #{d.IdTratamiento} | Animal #{d.IdAnimal} | {d.NombreTratamiento} ({d.NombreMedicamento})");
-                    }
+                    var diagFiltrados = idAnimal.HasValue
+                        ? diagnosticos.Where(d => d.IdAnimal == idAnimal.Value).ToList()
+                        : diagnosticos;
 
-                    Console.Write("\nID de Tratamiento a asociar (0 o vacío si no aplica): ");
-                    string tratTexto = Console.ReadLine()?.Trim() ?? string.Empty;
-                    if (!string.IsNullOrWhiteSpace(tratTexto))
+                    if (diagFiltrados.Count > 0)
                     {
-                        if (!int.TryParse(tratTexto, out int tratId) || tratId < 0)
+                        Console.WriteLine("\nDiagnósticos / Tratamientos registrados (opcional):");
+                        foreach (var d in diagFiltrados)
                         {
-                            Console.WriteLine("\n[Error]: ID de tratamiento inválido.");
-                            return;
+                            Console.WriteLine($"- Tratamiento #{d.IdTratamiento} | Animal #{d.IdAnimal} | {d.NombreTratamiento} ({d.NombreMedicamento})");
                         }
-                        if (tratId > 0)
+
+                        while (true)
                         {
-                            if (!diagnosticos.Any(x => x.IdTratamiento == tratId))
+                            int? tratId = LeerEnteroOpcional("\nID de Tratamiento a asociar (0 o Enter = ninguno): ", minValor: 0);
+                            if (!tratId.HasValue)
                             {
-                                Console.WriteLine($"\n[Error]: No existe un diagnóstico/tratamiento con ID #{tratId}.");
-                                return;
+                                idTratamiento = null;
+                                break;
                             }
-                            idTratamiento = tratId;
+                            if (diagnosticos.Any(x => x.IdTratamiento == tratId.Value))
+                            {
+                                idTratamiento = tratId.Value;
+                                break;
+                            }
+                            Console.WriteLine($"[Aviso]: No existe un diagnóstico/tratamiento con ID #{tratId.Value}. Intente de nuevo o ingrese 0.");
                         }
                     }
                 }
 
-                Console.Write("Ingrese el Motivo de Consulta: ");
-                string motivo = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Fecha de la cita (yyyy-MM-dd, vacío = hoy): ");
-                string fechaTexto = Console.ReadLine()?.Trim() ?? string.Empty;
-                DateTime fechaCita = string.IsNullOrWhiteSpace(fechaTexto)
-                    ? DateTime.Today
-                    : DateTime.Parse(fechaTexto).Date;
-
-                Console.Write("Hora de la cita (HH:mm, vacío = ahora): ");
-                string horaTexto = Console.ReadLine()?.Trim() ?? string.Empty;
-                TimeSpan horaCita = string.IsNullOrWhiteSpace(horaTexto)
-                    ? DateTime.Now.TimeOfDay
-                    : TimeSpan.Parse(horaTexto);
+                string motivo = LeerTextoObligatorio("Ingrese el Motivo de Consulta: ");
+                DateTime fechaCita = LeerFecha("Fecha de la cita (yyyy-MM-dd, vacío = hoy): ", valorPorDefectoSiVacio: DateTime.Today);
+                TimeSpan horaCita = LeerHora("Hora de la cita (HH:mm, vacío = ahora): ", valorPorDefectoSiVacio: DateTime.Now.TimeOfDay);
 
                 var nuevaCita = new CitaMedicaDTO
                 {
@@ -180,6 +178,10 @@ namespace ProyectoVeterinaria
                 citasDao.ProgramarCita(nuevaCita);
                 Console.WriteLine("\n¡Cita médica programada y guardada en la Base de Datos con éxito!");
             }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
+            }
             catch (Exception ex)
             {
                 Console.WriteLine($"\n[Error al programar cita]: {ex.Message}");
@@ -190,13 +192,14 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- ACTUALIZAR / ATENDER CITA ---");
+            Console.WriteLine("(Escriba CANCELAR para abortar)\n");
 
             try
             {
                 List<CitaMedicaDTO> citas = citasDao.ListarCitas();
                 if (citas.Count == 0)
                 {
-                    Console.WriteLine("\nNo hay citas registradas.");
+                    Console.WriteLine("No hay citas registradas.");
                     return;
                 }
 
@@ -210,35 +213,79 @@ namespace ProyectoVeterinaria
                         $"Fecha: {c.Fecha:yyyy-MM-dd} | Estado: {estadoTexto} | Motivo: {c.MotivoConsulta}");
                 }
 
-                Console.Write("\nIngrese el ID de la cita a actualizar: ");
-                if (!int.TryParse(Console.ReadLine(), out int idCita) || idCita <= 0)
+                CitaMedicaDTO citaSeleccionada;
+                while (true)
                 {
-                    Console.WriteLine("\n[Error]: ID de cita inválido.");
-                    return;
-                }
-
-                if (!citas.Any(x => x.IdCita == idCita))
-                {
-                    Console.WriteLine("\n[Aviso]: No se encontró la cita indicada.");
-                    return;
+                    int idCita = LeerEntero("\nIngrese el ID de la cita a actualizar: ", minValor: 1);
+                    CitaMedicaDTO? encontrada = citas.FirstOrDefault(x => x.IdCita == idCita);
+                    if (encontrada != null)
+                    {
+                        citaSeleccionada = encontrada;
+                        break;
+                    }
+                    Console.WriteLine($"[Aviso]: No se encontró la cita #{idCita}. Intente de nuevo.");
                 }
 
                 Console.Write("Nuevo motivo (dejar vacío para no cambiar): ");
                 string nuevoMotivo = Console.ReadLine()?.Trim() ?? string.Empty;
 
-                Console.Write("Marcar estado como (1 = Activa/Pendiente, 0 = Atendida/Cerrada): ");
-                if (!int.TryParse(Console.ReadLine(), out int estadoInt) || (estadoInt != 0 && estadoInt != 1))
+                int estadoInt = LeerEntero("Marcar estado como (1 = Activa/Pendiente, 0 = Atendida/Cerrada): ", minValor: 0, maxValor: 1);
+
+                List<DiagnosticoDTO> diagnosticos = diagnosticosDao.ListarDiagnosticos();
+                var diagDisponibles = citaSeleccionada.IdAnimal.HasValue
+                    ? diagnosticos.Where(d => d.IdAnimal == citaSeleccionada.IdAnimal.Value).ToList()
+                    : diagnosticos;
+
+                int? nuevoIdTratamiento = citaSeleccionada.IdTratamiento;
+                if (diagDisponibles.Count > 0)
                 {
-                    Console.WriteLine("\n[Error]: Estado inválido.");
-                    return;
+                    Console.WriteLine("\nDiagnósticos / Tratamientos disponibles para asociar a esta cita:");
+                    foreach (var d in diagDisponibles)
+                    {
+                        Console.WriteLine($"- Tratamiento #{d.IdTratamiento} | Animal #{d.IdAnimal} | {d.NombreTratamiento} | Precio: {d.PrecioTratamiento:N2}");
+                    }
+
+                    string actualTrat = citaSeleccionada.IdTratamiento.HasValue ? $"#{citaSeleccionada.IdTratamiento.Value}" : "Ninguno";
+                    Console.Write($"ID Tratamiento a vincular (actual: {actualTrat}, Enter = mantener, 0 = quitar): ");
+                    string tratEntrada = Console.ReadLine()?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(tratEntrada))
+                    {
+                        if (int.TryParse(tratEntrada, out int tratId) && tratId >= 0)
+                        {
+                            if (tratId == 0)
+                                nuevoIdTratamiento = null;
+                            else if (diagnosticos.Any(d => d.IdTratamiento == tratId))
+                                nuevoIdTratamiento = tratId;
+                            else
+                                Console.WriteLine($"[Aviso]: No existe el tratamiento #{tratId}; se mantuvo el valor anterior.");
+                        }
+                        else
+                        {
+                            Console.WriteLine("[Aviso]: ID de tratamiento inválido; se mantuvo el valor anterior.");
+                        }
+                    }
                 }
 
-                bool okEstado = citasDao.ActualizarEstadoCita(idCita, estadoInt == 1);
-                bool okMotivo = string.IsNullOrWhiteSpace(nuevoMotivo) || citasDao.ActualizarMotivoCita(idCita, nuevoMotivo);
+                bool okEstado = citasDao.ActualizarEstadoCita(citaSeleccionada.IdCita, estadoInt == 1);
+                bool okMotivo = string.IsNullOrWhiteSpace(nuevoMotivo) || citasDao.ActualizarMotivoCita(citaSeleccionada.IdCita, nuevoMotivo);
+
+                using (SqlConnection con = new SqlConnection(CadenaConexion))
+                {
+                    con.Open();
+                    const string updTratSql = "UPDATE CitasMedicas SET IdTratamiento = @IdTratamiento WHERE IdCita = @IdCita;";
+                    using SqlCommand cmdTrat = new SqlCommand(updTratSql, con);
+                    cmdTrat.Parameters.AddWithValue("@IdTratamiento", (object?)nuevoIdTratamiento ?? DBNull.Value);
+                    cmdTrat.Parameters.AddWithValue("@IdCita", citaSeleccionada.IdCita);
+                    cmdTrat.ExecuteNonQuery();
+                }
 
                 Console.WriteLine(okEstado && okMotivo
                     ? "\n¡Cita actualizada correctamente!"
                     : "\n[Aviso]: No se pudo actualizar la cita indicada.");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -288,8 +335,7 @@ namespace ProyectoVeterinaria
                         Console.WriteLine($"Código: {v.IdCodigoVeterinario} -> Dr(a). {v.Nombre}");
                     }
 
-                    Console.Write("\nIngrese el código del veterinario a consultar: ");
-                    string codigo = Console.ReadLine()?.Trim() ?? string.Empty;
+                    string codigo = LeerTextoObligatorio("\nIngrese el código del veterinario a consultar: ");
 
                     List<CitaMedicaDTO> citasVet = citasDao.ListarCitas(codigoVeterinario: codigo)
                         .OrderByDescending(x => x.Fecha)
@@ -314,6 +360,10 @@ namespace ProyectoVeterinaria
                 {
                     Console.WriteLine("\n[Error]: Opción no válida.");
                 }
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {

@@ -1,0 +1,63 @@
+﻿using System;
+using System.Windows.Forms;
+
+namespace ProyectoVeterinaria.Forms
+{
+    public partial class FormMenuPrincipal : Form
+    {
+        public FormMenuPrincipal()
+        {
+            InitializeComponent();
+        }
+
+        private void AbrirModuloEnConstruccion(string nombreModulo)
+        {
+            MessageBox.Show(
+                $"El formulario de '{nombreModulo}' se conectará aquí usando los DAOs y DTOs del proyecto.",
+                "Sistema",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+
+        private void btnClientes_Click(object sender, EventArgs e)
+        {
+            FormClientesPropietarios ventanaClientes = new FormClientesPropietarios();
+            ventanaClientes.ShowDialog();
+        }
+
+        private void btnCategoriasAnimales_Click(object sender, EventArgs e)
+        {
+            AbrirModuloEnConstruccion("Categorías y Animales");
+        }
+
+        private void btnVeterinarios_Click(object sender, EventArgs e)
+        {
+            AbrirModuloEnConstruccion("Veterinarios");
+        }
+
+        private void btnInventario_Click(object sender, EventArgs e)
+        {
+            AbrirModuloEnConstruccion("Inventario de Medicamentos");
+        }
+
+        private void btnCitasMedicas_Click(object sender, EventArgs e)
+        {
+            AbrirModuloEnConstruccion("Citas Médicas");
+        }
+
+        private void btnDiagnosticos_Click(object sender, EventArgs e)
+        {
+            AbrirModuloEnConstruccion("Diagnósticos y Tratamientos");
+        }
+
+        private void btnLineaVenta_Click(object sender, EventArgs e)
+        {
+            AbrirModuloEnConstruccion("Línea de Venta / Factura");
+        }
+
+        private void btnSalir_Click(object sender, EventArgs e)
+        {
+            this.Close();
+        }
+    }
+}

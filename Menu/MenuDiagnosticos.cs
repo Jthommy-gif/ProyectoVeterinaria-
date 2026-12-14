@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ProyectoVeterinaria.DTOs;
+using ProyectoVeterinaria.Modelos;
 
 namespace ProyectoVeterinaria
 {
@@ -54,72 +55,133 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- REGISTRAR NUEVO DIAGNÓSTICO ---");
+            Console.WriteLine("(Escriba CANCELAR en cualquier momento para abortar)\n");
 
             try
             {
                 List<AnimalDTO> animales = animalDao.ListarTodos();
                 if (animales.Count == 0)
                 {
-                    Console.WriteLine("\n[Advertencia]: No hay animales registrados. Registre un animal primero en 'Categorías y Animales'.");
-                    return;
+                    bool crearAhora = LeerConfirmacionSN("[Aviso]: No hay animales registrados. ¿Desea registrar un animal ahora? [s/n]: ");
+                    if (crearAhora)
+                    {
+                        RegistrarAnimalConsola();
+                        animales = animalDao.ListarTodos();
+                    }
+
+                    if (animales.Count == 0)
+                    {
+                        Console.WriteLine("\n[Aviso]: Sin animales registrados no se puede asociar el diagnóstico.");
+                        return;
+                    }
                 }
 
                 Console.WriteLine("\nAnimales registrados:");
                 foreach (var a in animales)
                 {
                     string cat = string.IsNullOrWhiteSpace(a.NombreCategoria) ? $"ID {a.IdEspecie}" : a.NombreCategoria;
-                    Console.WriteLine($"- ID: {a.IdAnimal} | {a.Nombre} | Categoría: {cat} | Raza: {a.Raza}");
+                    string dueno = string.IsNullOrWhiteSpace(a.NombreCliente) ? "Sin dueño" : a.NombreCliente;
+                    Console.WriteLine($"- ID: {a.IdAnimal} | {a.Nombre} | Categoría: {cat} | Dueño: {dueno}");
                 }
 
-                Console.Write("\nID del Animal: ");
-                if (!int.TryParse(Console.ReadLine(), out int idAnimal) || idAnimal <= 0)
+                AnimalDTO animalSeleccionado;
+                while (true)
                 {
-                    Console.WriteLine("\n[Error]: ID de animal inválido.");
-                    return;
+                    int idAnimal = LeerEntero("\nID del Animal: ", minValor: 1);
+                    AnimalDTO? encontrado = animales.FirstOrDefault(x => x.IdAnimal == idAnimal);
+                    if (encontrado != null)
+                    {
+                        animalSeleccionado = encontrado;
+                        break;
+                    }
+                    Console.WriteLine($"[Aviso]: No existe un animal registrado con ID #{idAnimal}. Intente de nuevo.");
                 }
 
-                AnimalDTO? animalSeleccionado = animales.FirstOrDefault(x => x.IdAnimal == idAnimal);
-                if (animalSeleccionado == null)
+                string nombreTrat = LeerTextoObligatorio("Nombre del tratamiento: ");
+                string tratEsp = LeerTextoObligatorio("Tratamiento especial: ");
+
+                string nombreMed = string.Empty;
+                InventarioDTO? itemInventarioSeleccionado = null;
+                int cantidadDescontar = 0;
+
+                List<InventarioDTO> inventarioDisponible = inventarioDao.ListarInventario();
+                if (inventarioDisponible.Count > 0)
                 {
-                    Console.WriteLine($"\n[Error]: No existe un animal registrado con ID #{idAnimal}.");
-                    return;
+                    Console.WriteLine("\nMedicamentos disponibles en Inventario:");
+                    foreach (var inv in inventarioDisponible)
+                    {
+                        string estadoStock = inv.CantidadDisponible <= 0 ? "SIN STOCK" : $"Stock: {inv.CantidadDisponible}";
+                        string estadoVenc = inv.FechaVencimiento != DateTime.MinValue && inv.FechaVencimiento.Date < DateTime.Today
+                            ? "VENCIDO"
+                            : $"Vence: {inv.FechaVencimiento:yyyy-MM-dd}";
+                        Console.WriteLine($"- Inv #{inv.IdInventario} (Med #{inv.IdMedicamento}): {inv.NombreMedicamento} | {estadoStock} | {estadoVenc}");
+                    }
+
+                    int? idInvElegido = LeerEnteroOpcional("\nID de Inventario a utilizar (0 o Enter para escribir nombre manual): ", minValor: 0);
+                    if (idInvElegido.HasValue)
+                    {
+                        while (true)
+                        {
+                            itemInventarioSeleccionado = inventarioDisponible.FirstOrDefault(x => x.IdInventario == idInvElegido.Value);
+                            if (itemInventarioSeleccionado != null)
+                                break;
+
+                            Console.WriteLine($"[Aviso]: No existe un ítem de inventario con ID #{idInvElegido.Value}.");
+                            idInvElegido = LeerEnteroOpcional("ID de Inventario a utilizar (0 o Enter para manual): ", minValor: 0);
+                            if (!idInvElegido.HasValue)
+                                break;
+                        }
+                    }
                 }
 
-                Console.Write("Nombre del tratamiento: ");
-                string nombreTrat = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Tratamiento especial: ");
-                string tratEsp = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Nombre del medicamento: ");
-                string nombreMed = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Control periódico: ");
-                string controlPer = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Precio del tratamiento: ");
-                if (!decimal.TryParse(Console.ReadLine(), out decimal precio) || precio < 0)
+                if (itemInventarioSeleccionado != null)
                 {
-                    Console.WriteLine("\n[Error]: Precio inválido.");
-                    return;
+                    nombreMed = itemInventarioSeleccionado.NombreMedicamento;
+                    Console.WriteLine($"Medicamento seleccionado: {nombreMed}");
+
+                    if (itemInventarioSeleccionado.FechaVencimiento != DateTime.MinValue &&
+                        itemInventarioSeleccionado.FechaVencimiento.Date < DateTime.Today)
+                    {
+                        Console.WriteLine($"[Advertencia]: Este lote venció el {itemInventarioSeleccionado.FechaVencimiento:yyyy-MM-dd}.");
+                    }
+
+                    bool aplicarAhora = LeerConfirmacionSN("¿Desea descontar cantidad de este medicamento del inventario ahora? [s/n]: ");
+                    if (aplicarAhora)
+                    {
+                        if (itemInventarioSeleccionado.CantidadDisponible <= 0)
+                        {
+                            Console.WriteLine("[Aviso]: No hay stock disponible en este registro de inventario. No se descontó stock.");
+                        }
+                        else
+                        {
+                            while (true)
+                            {
+                                cantidadDescontar = LeerEntero(
+                                    $"Cantidad a descontar (máx. {itemInventarioSeleccionado.CantidadDisponible}): ",
+                                    minValor: 1);
+
+                                if (cantidadDescontar <= itemInventarioSeleccionado.CantidadDisponible)
+                                    break;
+
+                                Console.WriteLine($"[Aviso]: Solo hay {itemInventarioSeleccionado.CantidadDisponible} unidad(es) disponibles.");
+                            }
+                        }
+                    }
                 }
-
-                Console.Write("Descripción del tratamiento: ");
-                string descTrat = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Duración del tratamiento (días): ");
-                if (!int.TryParse(Console.ReadLine(), out int duracion) || duracion < 0)
+                else
                 {
-                    Console.WriteLine("\n[Error]: Duración inválida.");
-                    return;
+                    nombreMed = LeerTextoObligatorio("Nombre del medicamento: ");
                 }
 
-                Console.Write("Observaciones: ");
-                string obs = Console.ReadLine()?.Trim() ?? string.Empty;
+                string controlPer = LeerTextoObligatorio("Control periódico: ");
+                decimal precio = LeerDecimal("Precio del tratamiento: ", minValor: 0m);
+                string descTrat = LeerTextoObligatorio("Descripción del tratamiento: ");
+                int duracion = LeerEntero("Duración del tratamiento (días): ", minValor: 0);
+                string obs = LeerTextoObligatorio("Observaciones: ");
 
                 var diag = new DiagnosticoDTO
                 {
-                    IdAnimal = idAnimal,
+                    IdAnimal = animalSeleccionado.IdAnimal,
                     NombreTratamiento = nombreTrat,
                     TratamientoEspecial = tratEsp,
                     NombreMedicamento = nombreMed,
@@ -131,7 +193,21 @@ namespace ProyectoVeterinaria
                 };
 
                 diagnosticosDao.RegistrarDiagnostico(diag);
-                Console.WriteLine($"\n¡Diagnóstico registrado con éxito para {animalSeleccionado.Nombre} (#{animalSeleccionado.IdAnimal})!");
+
+                string mensajeStock = string.Empty;
+                if (itemInventarioSeleccionado != null && cantidadDescontar > 0)
+                {
+                    bool descontado = inventarioDao.RegistrarSalidaInventario(itemInventarioSeleccionado.IdInventario, cantidadDescontar);
+                    mensajeStock = descontado
+                        ? $" Se descontaron {cantidadDescontar} unidad(es) del Inventario #{itemInventarioSeleccionado.IdInventario}."
+                        : " [Aviso]: No fue posible descontar el stock en inventario.";
+                }
+
+                Console.WriteLine($"\n¡Diagnóstico registrado con éxito para {animalSeleccionado.Nombre} (#{animalSeleccionado.IdAnimal})!{mensajeStock}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {

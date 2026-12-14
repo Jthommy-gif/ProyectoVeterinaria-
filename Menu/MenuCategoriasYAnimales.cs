@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ProyectoVeterinaria.DTOs;
+using ProyectoVeterinaria.Modelos;
 
 namespace ProyectoVeterinaria
 {
@@ -66,20 +67,18 @@ namespace ProyectoVeterinaria
         {
             Console.Clear();
             Console.WriteLine("--- REGISTRAR CATEGORÍA ---");
-            Console.Write("Nombre de la categoría (ej. Canino, Felino, Ave): ");
-            string nombreCat = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(nombreCat))
-            {
-                Console.WriteLine("\n[Error]: El nombre de la categoría es obligatorio.");
-                return;
-            }
+            Console.WriteLine("(Escriba CANCELAR para abortar)\n");
 
             try
             {
+                string nombreCat = LeerTextoObligatorio("Nombre de la categoría (ej. Canino, Felino, Ave): ");
                 var dto = new CategoriaDTO { NombreCategoria = nombreCat };
                 int id = categoriaDao.Insertar(dto);
                 Console.WriteLine($"\n¡Categoría registrada con éxito! ID: #{id}");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -112,17 +111,18 @@ namespace ProyectoVeterinaria
             }
         }
 
-        private static void RegistrarAnimalConsola()
+        private static int? RegistrarAnimalConsola()
         {
             Console.Clear();
             Console.WriteLine("--- REGISTRAR ANIMAL ---");
+            Console.WriteLine("(Escriba CANCELAR para abortar)\n");
 
             try
             {
                 List<CategoriaDTO> categorias = categoriaDao.ListarTodas();
                 if (categorias.Count > 0)
                 {
-                    Console.WriteLine("\nCategorías disponibles:");
+                    Console.WriteLine("Categorías disponibles:");
                     foreach (var c in categorias)
                     {
                         Console.WriteLine($"- ID: {c.IdEspecie} | {c.NombreCategoria}");
@@ -130,7 +130,7 @@ namespace ProyectoVeterinaria
                 }
                 else
                 {
-                    Console.WriteLine("\n[Aviso]: No hay categorías registradas todavía. Puedes ingresar 0 o registrar una categoría primero.");
+                    Console.WriteLine("[Aviso]: No hay categorías registradas todavía. Puede ingresar 0 o registrar una categoría primero.");
                 }
 
                 List<ClientePropietarioDTO> clientes = clienteDao.ObtenerTodos();
@@ -144,100 +144,59 @@ namespace ProyectoVeterinaria
                 }
                 else
                 {
-                    Console.WriteLine("\n[Aviso]: No hay clientes propietarios registrados. Puedes ingresar 0 o registrar un cliente primero.");
+                    Console.WriteLine("\n[Aviso]: No hay clientes propietarios registrados. Puede ingresar 0 o registrar un cliente primero.");
                 }
 
-                var animal = new AnimalDTO();
-
-                Console.Write("\nNombre del animal: ");
-                animal.Nombre = Console.ReadLine()?.Trim() ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(animal.Nombre))
+                var animal = new AnimalDTO
                 {
-                    Console.WriteLine("\n[Error]: El nombre del animal es obligatorio.");
-                    return;
-                }
+                    Nombre = LeerTextoObligatorio("\nNombre del animal: ")
+                };
 
-                Console.Write("ID Especie (0 si no aplica): ");
-                if (!int.TryParse(Console.ReadLine(), out int idEsp) || idEsp < 0)
+                while (true)
                 {
-                    Console.WriteLine("\n[Error]: ID de especie inválido.");
-                    return;
+                    int idEsp = LeerEntero("ID Especie (0 si no aplica): ", minValor: 0);
+                    if (idEsp == 0 || categorias.Any(c => c.IdEspecie == idEsp))
+                    {
+                        animal.IdEspecie = idEsp;
+                        break;
+                    }
+                    Console.WriteLine($"[Aviso]: No existe una categoría con ID #{idEsp}. Intente de nuevo o ingrese 0.");
                 }
 
-                if (idEsp > 0 && !categorias.Any(c => c.IdEspecie == idEsp))
+                while (true)
                 {
-                    Console.WriteLine($"\n[Error]: No existe una categoría con ID #{idEsp}.");
-                    return;
-                }
-                animal.IdEspecie = idEsp;
-
-                Console.Write("ID Cliente Propietario (0 si no aplica): ");
-                if (!int.TryParse(Console.ReadLine(), out int idCliente) || idCliente < 0)
-                {
-                    Console.WriteLine("\n[Error]: ID de cliente inválido.");
-                    return;
+                    int idCliente = LeerEntero("ID Cliente Propietario (0 si no aplica): ", minValor: 0);
+                    if (idCliente == 0 || clientes.Any(cl => cl.IdCliente == idCliente))
+                    {
+                        animal.IdCliente = idCliente;
+                        break;
+                    }
+                    Console.WriteLine($"[Aviso]: No existe un cliente propietario con ID #{idCliente}. Intente de nuevo o ingrese 0.");
                 }
 
-                if (idCliente > 0 && !clientes.Any(cl => cl.IdCliente == idCliente))
-                {
-                    Console.WriteLine($"\n[Error]: No existe un cliente propietario con ID #{idCliente}.");
-                    return;
-                }
-                animal.IdCliente = idCliente;
-
-                Console.Write("Sexo (ej. Macho / Hembra): ");
-                animal.Sexo = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Raza: ");
-                animal.Raza = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Edad (años): ");
-                if (!int.TryParse(Console.ReadLine(), out int edad) || edad < 0)
-                {
-                    Console.WriteLine("\n[Error]: Edad inválida.");
-                    return;
-                }
-                animal.Edad = edad;
-
-                Console.Write("Peso (ej. 12.5): ");
-                if (!float.TryParse(Console.ReadLine(), out float peso) || peso < 0)
-                {
-                    Console.WriteLine("\n[Error]: Peso inválido.");
-                    return;
-                }
-                animal.Peso = peso;
-
-                Console.Write("Color: ");
-                animal.Color = Console.ReadLine()?.Trim() ?? string.Empty;
-
-                Console.Write("Fecha de nacimiento (yyyy-MM-dd, vacío = hoy): ");
-                string fnTexto = Console.ReadLine()?.Trim() ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(fnTexto))
-                {
-                    animal.FechaNacimiento = DateTime.Today;
-                }
-                else if (DateTime.TryParse(fnTexto, out DateTime fnParsed))
-                {
-                    animal.FechaNacimiento = fnParsed.Date;
-                }
-                else
-                {
-                    Console.WriteLine("\n[Error]: Fecha de nacimiento inválida.");
-                    return;
-                }
-
-                Console.Write("Estado de salud sano/estable? (s/n): ");
-                string saludTexto = (Console.ReadLine()?.Trim() ?? "s").ToLowerInvariant();
-                animal.EstadoSalud = saludTexto == "s" || saludTexto == "si" || saludTexto == "sí";
+                animal.Sexo = LeerTextoObligatorio("Sexo (ej. Macho / Hembra): ");
+                animal.Raza = LeerTextoObligatorio("Raza: ");
+                animal.Edad = LeerEntero("Edad (años): ", minValor: 0);
+                animal.Peso = LeerFloat("Peso (ej. 12.5): ", minValor: 0f);
+                animal.Color = LeerTextoObligatorio("Color: ");
+                animal.FechaNacimiento = LeerFecha("Fecha de nacimiento (yyyy-MM-dd, vacío = hoy): ", valorPorDefectoSiVacio: DateTime.Today);
+                animal.EstadoSalud = LeerConfirmacionSN("¿Estado de salud sano/estable? [s/n] (vacío = s): ", porDefectoSiVacio: true);
 
                 int nuevoId = animalDao.Insertar(animal);
-                string nombreCat = categorias.FirstOrDefault(c => c.IdEspecie == idEsp)?.NombreCategoria ?? "Sin categoría";
-                string nombreDueno = clientes.FirstOrDefault(cl => cl.IdCliente == idCliente)?.Nombre ?? "Sin propietario";
+                string nombreCat = categorias.FirstOrDefault(c => c.IdEspecie == animal.IdEspecie)?.NombreCategoria ?? "Sin categoría";
+                string nombreDueno = clientes.FirstOrDefault(cl => cl.IdCliente == animal.IdCliente)?.Nombre ?? "Sin propietario";
                 Console.WriteLine($"\n¡Animal registrado con éxito! ID: #{nuevoId} | {animal.Nombre} | Esp: {nombreCat} | Dueño: {nombreDueno}");
+                return nuevoId > 0 ? nuevoId : null;
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
+                return null;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"\n[Error al registrar animal]: {ex.Message}");
+                return null;
             }
         }
 
@@ -283,24 +242,21 @@ namespace ProyectoVeterinaria
             try
             {
                 List<AnimalDTO> animales = animalDao.ListarTodos();
-                if (animales.Count > 0)
+                if (animales.Count == 0)
                 {
-                    Console.WriteLine("\nAnimales registrados:");
-                    foreach (var item in animales)
-                    {
-                        string cat = string.IsNullOrWhiteSpace(item.NombreCategoria) ? $"ID {item.IdEspecie}" : item.NombreCategoria;
-                        string dueno = string.IsNullOrWhiteSpace(item.NombreCliente) ? "Sin dueño" : item.NombreCliente;
-                        Console.WriteLine($"- #{item.IdAnimal} | {item.Nombre} ({cat}) | Dueño: {dueno} | Actual: {(item.EstadoSalud ? "Sano/Estable" : "En tratamiento")}");
-                    }
-                }
-
-                Console.Write("\nIngrese el ID del animal: ");
-                if (!int.TryParse(Console.ReadLine(), out int idAnimal))
-                {
-                    Console.WriteLine("\n[Error]: ID inválido.");
+                    Console.WriteLine("\nNo hay animales registrados.");
                     return;
                 }
 
+                Console.WriteLine("\nAnimales registrados:");
+                foreach (var item in animales)
+                {
+                    string cat = string.IsNullOrWhiteSpace(item.NombreCategoria) ? $"ID {item.IdEspecie}" : item.NombreCategoria;
+                    string dueno = string.IsNullOrWhiteSpace(item.NombreCliente) ? "Sin dueño" : item.NombreCliente;
+                    Console.WriteLine($"- #{item.IdAnimal} | {item.Nombre} ({cat}) | Dueño: {dueno} | Actual: {(item.EstadoSalud ? "Sano/Estable" : "En tratamiento")}");
+                }
+
+                int idAnimal = LeerEntero("\nIngrese el ID del animal: ", minValor: 1);
                 AnimalDTO? animal = animalDao.ObtenerPorId(idAnimal);
                 if (animal == null)
                 {
@@ -308,20 +264,15 @@ namespace ProyectoVeterinaria
                     return;
                 }
 
-                Console.Write($"¿Está sano/estable actualmente? (actual: {(animal.EstadoSalud ? "Sí" : "No")}) [s/n]: ");
-                string resp = (Console.ReadLine()?.Trim() ?? "").ToLowerInvariant();
-                if (resp == "s" || resp == "si" || resp == "sí")
-                    animal.EstadoSalud = true;
-                else if (resp == "n" || resp == "no")
-                    animal.EstadoSalud = false;
-                else
-                {
-                    Console.WriteLine("\n[Error]: Responda 's' o 'n'.");
-                    return;
-                }
+                animal.EstadoSalud = LeerConfirmacionSN(
+                    $"¿Está sano/estable actualmente? (actual: {(animal.EstadoSalud ? "Sí" : "No")}) [s/n]: ");
 
                 bool ok = animalDao.Actualizar(animal);
                 Console.WriteLine(ok ? "\n¡Estado de salud actualizado!" : "\n[Aviso]: No se pudo actualizar.");
+            }
+            catch (DatoInvalidoException ex)
+            {
+                Console.WriteLine($"\n[Aviso]: {ex.Message}");
             }
             catch (Exception ex)
             {
