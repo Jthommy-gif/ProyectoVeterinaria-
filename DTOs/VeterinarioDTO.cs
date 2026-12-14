@@ -1,4 +1,6 @@
-﻿namespace ProyectoVeterinaria
+﻿using System;
+
+namespace ProyectoVeterinaria.DTOs
 {
     public class VeterinarioDTO
     {
@@ -12,5 +14,4 @@
         public string Telefono { get; set; } = string.Empty;
         public string Correo { get; set; } = string.Empty;
     }
-
 }

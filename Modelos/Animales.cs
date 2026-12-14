@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace ProyectoVeterinaria
+namespace ProyectoVeterinaria.Modelos
 {
     internal class Animales
     {

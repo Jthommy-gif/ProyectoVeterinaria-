@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace ProyectoVeterinaria
+namespace ProyectoVeterinaria.Modelos
 {
     public class ClienteNoEncontradoException : Exception
     {

@@ -1,8 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 
-namespace ProyectoVeterinaria
+namespace ProyectoVeterinaria.DTOs
 {
     internal class LineaVentaDTO
     {
