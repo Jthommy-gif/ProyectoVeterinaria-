@@ -32,7 +32,8 @@ namespace ProyectoVeterinaria.Forms
 
         private void btnVeterinarios_Click(object sender, EventArgs e)
         {
-            AbrirModuloEnConstruccion("Veterinarios");
+           using var frm = new FormVeterinarios();
+    frm.ShowDialog();
         }
 
         private void btnInventario_Click(object sender, EventArgs e)
@@ -47,12 +48,16 @@ namespace ProyectoVeterinaria.Forms
 
         private void btnDiagnosticos_Click(object sender, EventArgs e)
         {
-            AbrirModuloEnConstruccion("Diagnósticos y Tratamientos");
+            
+                using FormDiagnosticos ventanaDiagnosticos = new FormDiagnosticos();
+                ventanaDiagnosticos.ShowDialog();
+            
         }
 
         private void btnLineaVenta_Click(object sender, EventArgs e)
         {
-            AbrirModuloEnConstruccion("Línea de Venta / Factura");
+            using FormLineaVenta ventanaLineaVenta = new FormLineaVenta();
+            ventanaLineaVenta.ShowDialog();
         }
 
         private void btnSalir_Click(object sender, EventArgs e)
