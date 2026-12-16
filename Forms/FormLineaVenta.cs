@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using ProyectoVeterinaria.Conexiones;
 using ProyectoVeterinaria.DAOs;
 using ProyectoVeterinaria.DTOs;
 using QuestPDF.Fluent;
@@ -15,9 +16,6 @@ namespace ProyectoVeterinaria.Forms
 {
     public partial class FormLineaVenta : Form
     {
-        // Ajusta Server / Data Source según tu instancia de SQL Server (ej. .\SQLEXPRESS, (localdb)\MSSQLLocalDB o localhost)
-        private const string CadenaConexion = "Server=localhost;Database=VeterinariaDB;Trusted_Connection=True;TrustServerCertificate=True;";
-
         private readonly LineaVentaDAO _dao = new LineaVentaDAO();
         private List<LineaVentaDTO> _lineasActuales = new List<LineaVentaDTO>();
 
@@ -90,7 +88,7 @@ namespace ProyectoVeterinaria.Forms
         {
             try
             {
-                using var con = new SqlConnection(CadenaConexion);
+                using var con = ConexionBD.ObtenerConexion();
                 con.Open();
 
                 const string sql = @"
@@ -122,7 +120,7 @@ namespace ProyectoVeterinaria.Forms
             {
                 var opciones = new List<OpcionAnimalCombo>();
 
-                using var con = new SqlConnection(CadenaConexion);
+                using var con = ConexionBD.ObtenerConexion();
                 con.Open();
 
                 const string sql = @"
@@ -205,7 +203,7 @@ namespace ProyectoVeterinaria.Forms
             if (string.IsNullOrWhiteSpace(_columnaDuenoAnimales))
                 return;
 
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             string sql = $@"
@@ -230,7 +228,7 @@ namespace ProyectoVeterinaria.Forms
 
         private int ObtenerSiguienteIdVentaIncremental()
         {
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string sql = "SELECT ISNULL(MAX(IdVenta), 0) + 1 FROM dbo.Venta;";
@@ -334,7 +332,6 @@ namespace ProyectoVeterinaria.Forms
         {
             var mapaAnimales = ObtenerMapaDetalleAnimalesBD();
 
-            // Una factura independiente por animal (última línea registrada)
             var filasVisuales = _lineasActuales.Take(1).Select(l =>
             {
                 string desc = mapaAnimales.TryGetValue(l.IdAnimal, out string? info)
@@ -364,7 +361,7 @@ namespace ProyectoVeterinaria.Forms
         {
             var mapa = new Dictionary<int, string>();
 
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string sql = @"
@@ -403,7 +400,6 @@ namespace ProyectoVeterinaria.Forms
                 bool existeVenta = CargarEncabezadoVentaBD(idVenta);
                 var todasLineas = _dao.ListarPorVenta(idVenta);
 
-                // Mantiene solo la factura de un solo animal por venta
                 _lineasActuales = todasLineas.Count > 0
                     ? new List<LineaVentaDTO> { todasLineas.Last() }
                     : new List<LineaVentaDTO>();
@@ -446,7 +442,7 @@ namespace ProyectoVeterinaria.Forms
             _metodoPagoActual = "Efectivo";
             _fechaFacturaActual = DateTime.Now;
 
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string sql = @"
@@ -492,7 +488,7 @@ namespace ProyectoVeterinaria.Forms
             raza = string.Empty;
             especie = string.Empty;
 
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string sql = @"
@@ -519,7 +515,7 @@ namespace ProyectoVeterinaria.Forms
 
         private decimal? ObtenerPrecioSugeridoAnimalBD(int idAnimal)
         {
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string sql = @"
@@ -539,7 +535,7 @@ namespace ProyectoVeterinaria.Forms
         {
             var lista = new List<LineaVentaDTO>();
 
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string sql = @"
@@ -575,7 +571,7 @@ namespace ProyectoVeterinaria.Forms
                 string nombreCliente = $"Cliente #{idCliente}";
                 string identificacion = "N/D";
 
-                using var con = new SqlConnection(CadenaConexion);
+                using var con = ConexionBD.ObtenerConexion();
                 con.Open();
 
                 const string clienteSql = @"
@@ -639,7 +635,7 @@ namespace ProyectoVeterinaria.Forms
 
         private void AsegurarVentaExistente(int idVenta, int? idCliente, decimal montoInicial)
         {
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string checkSql = "SELECT COUNT(1) FROM dbo.Venta WHERE IdVenta = @IdVenta;";
@@ -697,7 +693,7 @@ namespace ProyectoVeterinaria.Forms
 
         private void RecalcularTotalVenta(int idVenta)
         {
-            using var con = new SqlConnection(CadenaConexion);
+            using var con = ConexionBD.ObtenerConexion();
             con.Open();
 
             const string recalcSql = @"
